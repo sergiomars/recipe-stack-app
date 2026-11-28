@@ -11,7 +11,7 @@ export default function Home() {
         <div className="hero-copy">
           <span className="eyebrow"><span className="eyebrow-dot"/> DEIN ZUHAUSE, GUT ORGANISIERT</span>
           <h1>Der Alltag läuft.<br/><span>Daheim auch.</span></h1>
-          <p>Rezepte, Einkauf und Vorrat an einem Ort. Und wenn dein Zuhause wächst, wächst Daheim mit: Termine und weitere Bereiche können jederzeit dazukommen.</p>
+          <p>Rezepte, Einkauf und deine geplanten Menüs an einem Ort. Und wenn dein Zuhause wächst, wächst Daheim mit: Termine und weitere Bereiche können jederzeit dazukommen.</p>
           <div className="hero-actions">
             <Link className="btn" href="/recipes">Rezepte entdecken <span aria-hidden="true">→</span></Link>
             <Link className="btn secondary" href="/login">Anmelden</Link>
@@ -22,9 +22,9 @@ export default function Home() {
           <img className="hero-mark" src="/icon.svg" alt="" />
           <div className="planner-card">
             <div className="planner-top"><span>Dein Zuhause</span><span className="planner-date">ALLES IM BLICK</span></div>
-            <div className="planner-line active"><span className="planner-check">✓</span> Wochenmenü planen</div>
+            <div className="planner-line active"><span className="planner-check">✓</span> Menüs planen</div>
             <div className="planner-line"><span className="planner-check">✓</span> Einkauf vorbereiten</div>
-            <div className="planner-line"><span className="planner-check">✓</span> Vorrat im Griff</div>
+            <div className="planner-line"><span className="planner-check">✓</span> Mahlzeiten im Blick</div>
             <div className="planner-pill">Ein guter Plan fühlt sich leicht an.</div>
           </div>
         </div>
@@ -45,7 +45,7 @@ export default function Home() {
           </Link>
           <Link className="module-card" href="/stack">
             <ModuleIcon><path d="m4 8 8-4 8 4-8 4-8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/></ModuleIcon>
-            <h3>Vorrat</h3><p>Rezepte vormerken, die du zuhause kochen möchtest.</p>
+            <h3>Menüs</h3><p>Rezepte für deine nächsten Mahlzeiten einplanen.</p>
           </Link>
           <div className="module-card is-upcoming">
             <ModuleIcon><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8 3.5v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2"/></ModuleIcon>

@@ -70,7 +70,7 @@ export default function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   }
 
   async function userAction(user: AdminUser, action: "ban" | "unban" | "delete") {
-    if (action === "delete" && !window.confirm(`Benutzer ${user.email ?? user.id} endgültig löschen? Seine Einkaufsliste und sein Vorrat werden ebenfalls gelöscht.`)) return;
+    if (action === "delete" && !window.confirm(`Benutzer ${user.email ?? user.id} endgültig löschen? Seine Einkaufsliste und geplanten Menüs werden ebenfalls gelöscht.`)) return;
     setBusy(true);
     const response = action === "delete"
       ? await fetch(`/api/admin/users?id=${encodeURIComponent(user.id)}`, { method: "DELETE" })

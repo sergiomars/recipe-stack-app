@@ -3,7 +3,7 @@
 Eine kleine Next.js + Supabase App mit:
 - Rezepten
 - Einkaufsliste (aus Rezepten oder manuell)
-- Rezeptvorrat statt Wochenplan
+- geplante Menüs statt Wochenplan
 - persönliche Rezeptfavoriten
 
 ## Lokal

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: { default: "Daheim – Haushalt im Blick", template: "%s | Daheim" },
-  description: "Rezepte, Einkauf und Vorrat für einen gut organisierten Alltag zuhause.",
+  description: "Rezepte, Einkauf und geplante Menüs für einen gut organisierten Alltag zuhause.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

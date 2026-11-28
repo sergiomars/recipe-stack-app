@@ -53,7 +53,7 @@ export default function AuthForm({ adminMode = false }: { adminMode?: boolean })
     <main className="container">
       <section className="card form">
         <h1>{adminMode ? "Admin-Anmeldung" : mode === "login" ? "Anmelden" : "Konto erstellen"}</h1>
-        <p className="muted">{adminMode ? "Melde dich mit einem freigeschalteten Administratorkonto an." : "Dein Vorrat und deine Einkaufsliste sind nur für dich sichtbar."}</p>
+        <p className="muted">{adminMode ? "Melde dich mit einem freigeschalteten Administratorkonto an." : "Deine Menüs und deine Einkaufsliste sind nur für dich sichtbar."}</p>
         <form onSubmit={submit}>
           {!adminMode && mode === "signup" && <div className="name-fields">
             <div><label htmlFor="first-name">Vorname</label><input id="first-name" autoComplete="given-name" required value={firstName} onChange={event => setFirstName(event.target.value)} /></div>
