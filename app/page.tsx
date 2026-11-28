@@ -47,6 +47,10 @@ export default function Home() {
             <ModuleIcon><path d="m4 8 8-4 8 4-8 4-8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/></ModuleIcon>
             <h3>Menüs</h3><p>Rezepte für deine nächsten Mahlzeiten einplanen.</p>
           </Link>
+          <Link className="module-card" href="/lists">
+            <ModuleIcon><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" strokeWidth="3"/></ModuleIcon>
+            <h3>Listen</h3><p>Eigene Listen für Geschenke, Ideen und mehr.</p>
+          </Link>
           <div className="module-card is-upcoming">
             <ModuleIcon><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8 3.5v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2"/></ModuleIcon>
             <h3>Termine</h3><p>Familienkalender und wichtige Termine im Überblick.</p><span className="coming-soon">Kommt später</span>
