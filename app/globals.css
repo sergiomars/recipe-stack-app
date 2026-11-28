@@ -208,8 +208,7 @@ label { display: block; margin: 12px 0 6px; color: var(--teal-950); font-weight:
 .admin-home { max-width: 1080px; }
 .admin-home-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 21px; border-bottom: 1px solid #cfe9e3; }
 .admin-home-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--teal-950); font-size: 17px; font-weight: 800; letter-spacing: -.04em; }
-.admin-home-brand > span:last-child > span { color: var(--teal-600); }
-.admin-home-brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(140deg, var(--teal-500), var(--teal-800)); box-shadow: 0 6px 14px #08766e26; color: white; font-size: 16px; }
+.admin-home-brand img { display: block; width: 38px; height: 38px; }
 .admin-welcome { padding: clamp(42px, 8vw, 82px) 0 36px; }
 .admin-welcome-label { display: inline-flex; align-items: center; gap: 9px; color: var(--teal-800); font-size: 10px; font-weight: 850; letter-spacing: .15em; }
 .admin-welcome-label > span, .admin-secure-label > span { width: 8px; height: 8px; border-radius: 50%; background: var(--teal-500); box-shadow: 0 0 0 4px #20b8aa1c; }
