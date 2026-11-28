@@ -6,6 +6,7 @@ import AuthGate from "@/components/AuthGate";
 import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
+import AddToShopping from "@/components/AddToShopping";
 type Item={id:number,position:number,recipe:{id:string,title:string,categories:{category:{name:string}|{name:string}[]|null}[]}};
 export default function Stack(){
  const [items,setItems]=useState<Item[]>([]);
@@ -42,7 +43,7 @@ export default function Stack(){
  }
  return <AuthGate><main className="container"><h1>Dein Vorrat</h1><p className="muted">Rezepte, die du zuhause kochen möchtest – in deiner eigenen Reihenfolge.</p>
  <div className="row"><button className="btn" onClick={addStackToShopping} disabled={busy||!items.length}>{busy?"Wird hinzugefügt…":"Alle Zutaten zum Einkauf hinzufügen"}</button><Link className="btn secondary" href="/shopping">Einkaufsliste öffnen</Link></div>
- <div className="space"/><div className="grid">{items.map((i,n)=><div className="card" key={i.id}><span className="badge">#{n+1}</span><h3><Link href={`/recipes/${i.recipe.id}`}>{i.recipe.title}</Link></h3><p className="muted">{i.recipe.categories.flatMap(link=>relationArray(link.category).map(category=>category.name)).join(" · ")}</p><button className="btn secondary" onClick={()=>remove(i.id)}>Aus Vorrat entfernen</button></div>)}</div>
+ <div className="space"/><div className="grid">{items.map((i,n)=><div className="card" key={i.id}><span className="badge">#{n+1}</span><h3><Link href={`/recipes/${i.recipe.id}`}>{i.recipe.title}</Link></h3><p className="muted">{i.recipe.categories.flatMap(link=>relationArray(link.category).map(category=>category.name)).join(" · ")}</p><div className="stack-actions"><AddToShopping recipeId={i.recipe.id}/><button className="btn secondary" onClick={()=>remove(i.id)}>Aus Vorrat entfernen</button></div></div>)}</div>
  {!items.length&&<div className="card">Dein Vorrat ist noch leer. Öffne ein Rezept und füge es hinzu.</div>}
  </main></AuthGate>;
 }
