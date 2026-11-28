@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase";
 export default function AuthForm({ adminMode = false }: { adminMode?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,11 @@ export default function AuthForm({ adminMode = false }: { adminMode?: boolean })
       return;
     }
 
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { first_name: firstName.trim(), last_name: lastName.trim() } },
+    });
     if (error) {
       setMessage(error.message);
     } else if (data.session) {
@@ -49,6 +55,10 @@ export default function AuthForm({ adminMode = false }: { adminMode?: boolean })
         <h1>{adminMode ? "Admin-Anmeldung" : mode === "login" ? "Anmelden" : "Konto erstellen"}</h1>
         <p className="muted">{adminMode ? "Melde dich mit einem freigeschalteten Administratorkonto an." : "Dein Vorrat und deine Einkaufsliste sind nur für dich sichtbar."}</p>
         <form onSubmit={submit}>
+          {!adminMode && mode === "signup" && <div className="name-fields">
+            <div><label htmlFor="first-name">Vorname</label><input id="first-name" autoComplete="given-name" required value={firstName} onChange={event => setFirstName(event.target.value)} /></div>
+            <div><label htmlFor="last-name">Nachname</label><input id="last-name" autoComplete="family-name" required value={lastName} onChange={event => setLastName(event.target.value)} /></div>
+          </div>}
           <label htmlFor="email">E-Mail</label>
           <input id="email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
           <label htmlFor="password">Passwort</label>
