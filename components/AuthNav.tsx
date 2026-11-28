@@ -61,6 +61,7 @@ export default function AuthNav() {
       <div className="account-popover">
         <strong>{fullName || "Dein Konto"}</strong>
         {account.email && <span className="account-email">{account.email}</span>}
+        <Link className="account-profile-link" href="/profile">Profil bearbeiten</Link>
         <button className="account-logout" onClick={logout}>Abmelden</button>
       </div>
     </details>
