@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import AdminSectionHeader from "@/components/AdminSectionHeader";
+import { relationArray } from "@/lib/relations";
+import { showToast } from "@/lib/toast";
+
+type Category = { id: string; name: string };
+type Recipe = {
+  id: string; title: string; description: string | null;
+  categories: { category: Category | Category[] | null }[];
+  ingredients: { id: number; name: string; amount: string | null; unit: string | null }[];
+  steps: { id: number; step_number: number; description: string }[];
+};
+async function getError(response: Response) {
+  const body = await response.json().catch(() => ({}));
+  return body.error ?? body.message ?? "Unbekannter Fehler.";
+}
+
+export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: string }) {
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [editing, setEditing] = useState<Recipe | null>(null);
+  const [ingredientText, setIngredientText] = useState("");
+  const [stepText, setStepText] = useState("");
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function loadData() {
+    const [recipeResponse, categoryResponse] = await Promise.all([fetch("/api/admin/recipes"), fetch("/api/admin/categories")]);
+    if (!recipeResponse.ok) { showToast(await getError(recipeResponse), "error"); return; }
+    if (!categoryResponse.ok) { showToast(await getError(categoryResponse), "error"); return; }
+    setRecipes((await recipeResponse.json()).recipes);
+    setCategories((await categoryResponse.json()).categories);
+  }
+  useEffect(() => { loadData(); }, []);
+
+  function startEditing(recipe: Recipe) {
+    setEditing(recipe);
+    setIngredientText(recipe.ingredients.map(item => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
+    setStepText([...recipe.steps].sort((a, b) => a.step_number - b.step_number).map(step => step.description).join("\n"));
+    setSelectedCategoryIds(recipe.categories.flatMap(link => relationArray(link.category).map(category => category.id)));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function saveRecipe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    const formData = new FormData(event.currentTarget);
+    const ingredients = ingredientText.split("\n").map(line => line.trim()).filter(Boolean).map(line => {
+      const match = line.match(/^(\d+(?:[.,]\d+)?)(?:\s+(\S+))?\s+(.+)$/);
+      return match ? { amount: match[1], unit: match[2] ?? "", name: match[3] } : { amount: "", unit: "", name: line };
+    });
+    const steps = stepText.split("\n").map(line => line.trim()).filter(Boolean);
+    setBusy(true);
+    const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: selectedCategoryIds }) });
+    if (!response.ok) showToast(await getError(response), "error");
+    else { showToast("Rezept gespeichert."); setEditing(null); await loadData(); }
+    setBusy(false);
+  }
+
+  async function deleteRecipe(recipe: Recipe) {
+    if (!window.confirm(`Rezept „${recipe.title}“ endgültig löschen?`)) return;
+    setBusy(true);
+    const response = await fetch(`/api/admin/recipes/${recipe.id}`, { method: "DELETE" });
+    if (!response.ok) showToast(await getError(response), "error");
+    else { showToast("Rezept gelöscht."); if (editing?.id === recipe.id) setEditing(null); await loadData(); }
+    setBusy(false);
+  }
+
+  return <main className="container admin-page">
+    <AdminSectionHeader adminEmail={adminEmail} title="Rezepte verwalten" description="Rezeptdetails, Zutaten, Zubereitung und Kategorien bearbeiten." />
+    {editing && <section className="card admin-edit-card"><div className="admin-section-title"><div><span className="eyebrow">BEARBEITEN</span><h2>{editing.title}</h2><p className="muted">Änderungen werden direkt für alle Benutzer übernommen.</p></div></div>
+      <form key={editing.id} className="form admin-recipe-form" onSubmit={saveRecipe}>
+        <label htmlFor="title">Titel</label><input id="title" name="title" required defaultValue={editing.title}/>
+        <label>Kategorien (maximal 3)</label>
+        <div className="category-options">{categories.map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={selectedCategoryIds.includes(category.id)} disabled={!selectedCategoryIds.includes(category.id)&&selectedCategoryIds.length>=3} onChange={event=>setSelectedCategoryIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
+        <label htmlFor="description">Beschreibung</label><textarea id="description" name="description" defaultValue={editing.description ?? ""}/>
+        <label htmlFor="ingredients">Zutaten <span className="muted">(eine Zutat pro Zeile)</span></label><textarea id="ingredients" rows={7} value={ingredientText} onChange={event => setIngredientText(event.target.value)}/>
+        <label htmlFor="steps">Zubereitung <span className="muted">(ein Schritt pro Zeile)</span></label><textarea id="steps" rows={7} value={stepText} onChange={event => setStepText(event.target.value)}/>
+        <div className="row"><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Änderungen speichern"}</button><button type="button" className="btn secondary" onClick={() => setEditing(null)}>Abbrechen</button></div>
+      </form>
+    </section>}
+    <section className="card admin-management-card">
+      <div className="admin-section-title"><div><span className="eyebrow">REZEPTBIBLIOTHEK</span><h2>Alle Rezepte</h2><p className="muted">Wähle ein Rezept, um es zu bearbeiten oder zu löschen.</p></div><span className="admin-count">{recipes.length}</span></div>
+      {recipes.length ? <ul className="list admin-recipe-list">{recipes.map(recipe => {
+        const names = recipe.categories.flatMap(link => relationArray(link.category).map(category => category.name));
+        return <li key={recipe.id}>
+          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">{names.join(" · ") || "Ohne Kategorie"}</small></div>
+          <div className="row"><button className="btn secondary" disabled={busy} onClick={() => startEditing(recipe)}>Bearbeiten</button><button className="btn danger" disabled={busy} onClick={() => deleteRecipe(recipe)}>Löschen</button></div>
+        </li>;
+      })}</ul> : <div className="admin-empty"><strong>Keine Rezepte gefunden</strong><span>Die Rezeptbibliothek ist momentan leer.</span></div>}
+    </section>
+    <div className="admin-related-link"><span>Kategorien pflegen?</span><Link href="/admin/categories">Zur Kategorienverwaltung →</Link></div>
+  </main>;
+}
