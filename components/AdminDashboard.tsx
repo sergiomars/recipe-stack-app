@@ -18,7 +18,7 @@ export default function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   return <main className="container admin-page admin-home">
     <header className="admin-home-header">
       <Link href="/" className="admin-home-brand"><span className="admin-home-brand-mark">H</span><span>haushalt<span>+</span></span></Link>
-      <div className="admin-header-actions"><span className="admin-email">{adminEmail}</span><button className="btn secondary" onClick={logout}>Abmelden</button></div>
+      <div className="admin-header-actions"><span className="admin-email">{adminEmail}</span><Link className="btn secondary admin-exit-link" href="/"><span aria-hidden="true">↗</span> Zur App</Link><button className="btn secondary" onClick={logout}>Abmelden</button></div>
     </header>
 
     <section className="admin-welcome">
