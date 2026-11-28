@@ -8,6 +8,7 @@ export default function ProfileForm() {
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -39,9 +40,16 @@ export default function ProfileForm() {
       return;
     }
     setSavingPassword(true);
+    const { error: verificationError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+    if (verificationError) {
+      showToast("Das aktuelle Passwort stimmt nicht.", "error");
+      setSavingPassword(false);
+      return;
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) showToast(`Passwort konnte nicht geändert werden: ${error.message}`, "error");
     else {
+      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       showToast("Passwort geändert.");
@@ -70,6 +78,8 @@ export default function ProfileForm() {
       <section className="card">
         <h2>Passwort ändern</h2>
         <form className="form" onSubmit={changePassword}>
+          <label htmlFor="current-password">Aktuelles Passwort</label>
+          <input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} />
           <label htmlFor="new-password">Neues Passwort</label>
           <input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={event => setNewPassword(event.target.value)} />
           <label htmlFor="confirm-password">Neues Passwort bestätigen</label>
