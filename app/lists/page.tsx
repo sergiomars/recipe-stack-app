@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import AuthGate from "@/components/AuthGate";
 import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 type CustomList = { id: string; name: string; created_at: string };
 
@@ -15,9 +16,9 @@ export default function ListsPage() {
   const supabase = createClient();
 
   async function load() {
-    const { data, error } = await supabase.from("custom_lists").select("id,name,created_at").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("custom_lists").select("id,name,created_at");
     if (error) { showToast(`Listen konnten nicht geladen werden: ${error.message}`, "error"); return; }
-    setLists(data ?? []);
+    setLists([...(data ?? [])].sort((a,b)=>compareAlphabetically(a.name,b.name)));
   }
   useEffect(() => { load(); }, []);
 

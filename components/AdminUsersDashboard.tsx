@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { showToast } from "@/lib/toast";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 type AdminUser = {
   id: string;
@@ -26,7 +27,7 @@ export default function AdminUsersDashboard({ adminEmail }: { adminEmail: string
   async function loadUsers() {
     const response = await fetch("/api/admin/users");
     if (!response.ok) { showToast(await getError(response), "error"); return; }
-    setUsers((await response.json()).users);
+    setUsers(((await response.json()).users as AdminUser[]).sort((a,b)=>compareAlphabetically(a.email ?? "",b.email ?? "")));
   }
   useEffect(() => { loadUsers(); }, []);
 

@@ -4,12 +4,13 @@ import { createClient } from "@/lib/supabase";
 import AuthGate from "@/components/AuthGate";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
+import { compareAlphabetically } from "@/lib/alphabetical";
 type Item={id:number,name:string,amount:string|null,unit:string|null,checked:boolean};
 export default function Shopping(){
  const [items,setItems]=useState<Item[]>([]); const [name,setName]=useState("");
  const [clearing,setClearing]=useState(false);
  const supabase=createClient();
- async function load(){const {data,error}=await supabase.from("shopping_items").select("*").order("created_at");if(error){showToast(error.message,"error");return;}setItems(data??[]);}
+ async function load(){const {data,error}=await supabase.from("shopping_items").select("*");if(error){showToast(error.message,"error");return;}setItems([...(data??[])].sort((a,b)=>compareAlphabetically(a.name,b.name)));}
  useEffect(()=>{load()},[]);
  async function add(){if(!name.trim())return;try{const result=await addShoppingItems([{name:name.trim()}]);setName("");showToast(result.merged?"Eintrag mit vorhandenem Einkauf zusammengeführt.":"Eintrag zur Einkaufsliste hinzugefügt.");load();}catch(error){showToast(error instanceof Error?error.message:"Eintrag konnte nicht hinzugefügt werden.","error");}}
  async function toggle(i:Item){const {error}=await supabase.from("shopping_items").update({checked:!i.checked}).eq("id",i.id);if(error){showToast(error.message,"error");return;}showToast(i.checked?"Eintrag wieder offen.":"Eintrag abgehakt.","info");load();}

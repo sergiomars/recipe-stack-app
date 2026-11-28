@@ -6,6 +6,7 @@ import AuthGate from "@/components/AuthGate";
 import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
+import { compareAlphabetically } from "@/lib/alphabetical";
 import AddToShopping from "@/components/AddToShopping";
 type Item={id:number,position:number,recipe:{id:string,title:string,categories:{category:{name:string}|{name:string}[]|null}[]}};
 export default function Stack(){
@@ -15,7 +16,7 @@ export default function Stack(){
  async function load(){
   const {data,error}=await supabase.from("recipe_stack").select("id,position,recipe:recipes(id,title,categories:recipe_category_links(category:recipe_categories(name)))").order("position");
   if(error){showToast(`Menüs konnten nicht geladen werden: ${error.message}`,"error");return;}
-  setItems((data as unknown as Item[])??[]);
+  setItems([...(data as unknown as Item[]??[])].sort((a,b)=>compareAlphabetically(a.recipe.title,b.recipe.title)));
  }
  useEffect(()=>{load()},[]);
  async function remove(id:number){

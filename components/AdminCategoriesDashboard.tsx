@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { showToast } from "@/lib/toast";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 type Category = { id: string; name: string };
 async function getError(response: Response) {
@@ -19,7 +20,7 @@ export default function AdminCategoriesDashboard({ adminEmail }: { adminEmail: s
   async function loadCategories() {
     const response = await fetch("/api/admin/categories");
     if (!response.ok) { showToast(await getError(response), "error"); return; }
-    setCategories((await response.json()).categories);
+    setCategories(((await response.json()).categories as Category[]).sort((a,b)=>compareAlphabetically(a.name,b.name)));
   }
   useEffect(() => { loadCategories(); }, []);
 

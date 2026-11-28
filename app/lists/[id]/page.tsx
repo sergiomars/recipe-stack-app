@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import AuthGate from "@/components/AuthGate";
 import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 type ListItem = { id: string; name: string; checked: boolean; created_at: string };
 
@@ -21,12 +22,12 @@ export default function CustomListDetailPage() {
   const load = useCallback(async () => {
     const [{ data: list, error: listError }, { data: listItems, error: itemsError }] = await Promise.all([
       supabase.from("custom_lists").select("name").eq("id", listId).maybeSingle(),
-      supabase.from("custom_list_items").select("id,name,checked,created_at").eq("list_id", listId).order("created_at"),
+      supabase.from("custom_list_items").select("id,name,checked,created_at").eq("list_id", listId),
     ]);
     if (listError || itemsError) { showToast(`Liste konnte nicht geladen werden: ${listError?.message ?? itemsError?.message}`, "error"); return; }
     if (!list) { setListName(""); setItems([]); return; }
     setListName(list.name);
-    setItems(listItems ?? []);
+    setItems([...(listItems ?? [])].sort((a,b)=>compareAlphabetically(a.name,b.name)));
   }, [listId, supabase]);
 
   useEffect(() => { load(); }, [load]);

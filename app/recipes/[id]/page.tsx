@@ -3,6 +3,7 @@ import AddToShopping from "@/components/AddToShopping";
 import AddToStack from "@/components/AddToStack";
 import FavoriteButton from "@/components/FavoriteButton";
 import { relationArray } from "@/lib/relations";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 export default async function RecipePage({params}:{params:Promise<{id:string}>}) {
   const {id} = await params;
@@ -14,7 +15,8 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
   const {data:categoryLinks}=await supabase.from("recipe_category_links").select("category:recipe_categories(name)").eq("recipe_id",id);
   const {data:ingredients}=await supabase.from("recipe_ingredients").select("*").eq("recipe_id",id).order("id");
   const {data:steps}=await supabase.from("recipe_steps").select("*").eq("recipe_id",id).order("step_number");
-  const categories=(categoryLinks??[]).flatMap(link=>relationArray(link.category));
+  const categories=(categoryLinks??[]).flatMap(link=>relationArray(link.category)).sort((a,b)=>compareAlphabetically(a.name,b.name));
+  const sortedIngredients=[...(ingredients??[])].sort((a,b)=>compareAlphabetically(a.name,b.name));
 
   return <main className="container">
     {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
@@ -22,7 +24,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user&&<FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)}/>}</div>
     <div className="space"/>
     <div className="grid">
-      <section className="card"><h2>Zutaten</h2><ul className="list">{(ingredients??[]).map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
+      <section className="card"><h2>Zutaten</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
       <section className="card"><h2>Zubereitung</h2><ol>{(steps??[]).map(s=><li key={s.id} style={{marginBottom:12}}>{s.description}</li>)}</ol></section>
     </div>
   </main>;

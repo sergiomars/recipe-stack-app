@@ -3,13 +3,14 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { relationArray } from "@/lib/relations";
 import FavoriteButton from "@/components/FavoriteButton";
 import AddToStack from "@/components/AddToStack";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 export const dynamic = "force-dynamic";
 
 function RecipeCard({ recipe, favorite, canFavorite }: { recipe: any; favorite: boolean; canFavorite: boolean }) {
   return <article className="card recipe-card">
     <div className="recipe-card-top">
-      <div>{recipe.categories?.flatMap((link: any, index: number) => relationArray(link.category).map((category: any, categoryIndex: number) => <span className="badge" key={`${recipe.id}-${index}-${categoryIndex}`}>{category.name}</span>))}</div>
+      <div>{recipe.categories?.flatMap((link: any) => relationArray(link.category)).sort((a: any, b: any) => compareAlphabetically(a.name, b.name)).map((category: any, categoryIndex: number) => <span className="badge" key={`${recipe.id}-${categoryIndex}`}>{category.name}</span>)}</div>
       {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
     </div>
     <Link href={`/recipes/${recipe.id}`} className="recipe-card-link">
@@ -37,8 +38,8 @@ export default async function RecipesPage() {
     else favoriteIds = new Set((favorites ?? []).map(favorite => favorite.recipe_id));
   }
 
-  const favoriteRecipes = (recipes ?? []).filter(recipe => favoriteIds.has(recipe.id));
-  const otherRecipes = (recipes ?? []).filter(recipe => !favoriteIds.has(recipe.id));
+  const favoriteRecipes = (recipes ?? []).filter(recipe => favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
+  const otherRecipes = (recipes ?? []).filter(recipe => !favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
 
   return (
     <main className="container">

@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
+import { compareAlphabetically } from "@/lib/alphabetical";
 
 type Category = { id: string; name: string };
 type Recipe = {
@@ -31,14 +32,14 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     const [recipeResponse, categoryResponse] = await Promise.all([fetch("/api/admin/recipes"), fetch("/api/admin/categories")]);
     if (!recipeResponse.ok) { showToast(await getError(recipeResponse), "error"); return; }
     if (!categoryResponse.ok) { showToast(await getError(categoryResponse), "error"); return; }
-    setRecipes((await recipeResponse.json()).recipes);
-    setCategories((await categoryResponse.json()).categories);
+    setRecipes(((await recipeResponse.json()).recipes as Recipe[]).sort((a,b)=>compareAlphabetically(a.title,b.title)));
+    setCategories(((await categoryResponse.json()).categories as Category[]).sort((a,b)=>compareAlphabetically(a.name,b.name)));
   }
   useEffect(() => { loadData(); }, []);
 
   function startEditing(recipe: Recipe) {
     setEditing(recipe);
-    setIngredientText(recipe.ingredients.map(item => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
+    setIngredientText([...recipe.ingredients].sort((a,b)=>compareAlphabetically(a.name,b.name)).map(item => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
     setStepText([...recipe.steps].sort((a, b) => a.step_number - b.step_number).map(step => step.description).join("\n"));
     setSelectedCategoryIds(recipe.categories.flatMap(link => relationArray(link.category).map(category => category.id)));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -85,7 +86,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     <section className="card admin-management-card">
       <div className="admin-section-title"><div><span className="eyebrow">REZEPTBIBLIOTHEK</span><h2>Alle Rezepte</h2><p className="muted">Wähle ein Rezept, um es zu bearbeiten oder zu löschen.</p></div><span className="admin-count">{recipes.length}</span></div>
       {recipes.length ? <ul className="list admin-recipe-list">{recipes.map(recipe => {
-        const names = recipe.categories.flatMap(link => relationArray(link.category).map(category => category.name));
+        const names = recipe.categories.flatMap(link => relationArray(link.category).map(category => category.name)).sort(compareAlphabetically);
         return <li key={recipe.id}>
           <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">{names.join(" · ") || "Ohne Kategorie"}</small></div>
           <div className="row"><button className="btn secondary" disabled={busy} onClick={() => startEditing(recipe)}>Bearbeiten</button><button className="btn danger" disabled={busy} onClick={() => deleteRecipe(recipe)}>Löschen</button></div>
