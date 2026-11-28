@@ -150,6 +150,21 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .custom-list-item-label input { flex: 0 0 19px; width: 19px; height: 19px; margin: 0; accent-color: var(--teal-700); }
 .custom-list-item-label span { overflow-wrap: anywhere; }
 .custom-list-item-label.is-checked span { color: var(--ink-soft); text-decoration: line-through; opacity: .68; }
+.shopping-page-heading { align-items: center; margin-bottom: 20px; }
+.shopping-page-heading h1 { margin-bottom: 6px; }
+.shopping-page-heading p { margin: 0; }
+.shopping-page-actions { justify-content: flex-end; }
+.favorite-ingredients-page { max-width: 1000px; }
+.favorite-ingredient-create-card { display: grid; grid-template-columns: minmax(200px, .7fr) minmax(0, 1.3fr); align-items: center; gap: 22px; padding: clamp(18px, 3vw, 28px); }
+.favorite-ingredient-create-card h2 { margin: 0 0 5px; font-size: 19px; }
+.favorite-ingredient-create-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.favorite-ingredient-list { padding: 14px 23px; }
+.favorite-ingredient-name { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; }
+.favorite-ingredient-name strong { overflow-wrap: anywhere; color: var(--teal-950); }
+.favorite-ingredient-star { color: #d4a331; font-size: 16px; }
+.favorite-on-shopping { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #c5e8e0; border-radius: 999px; background: var(--teal-50); color: var(--teal-800); font-size: 10px; font-weight: 750; white-space: nowrap; }
+.shopping-favorite-mark { margin-left: 8px; vertical-align: middle; }
+.favorite-ingredient-list .list li { gap: 14px; }
 .toast { position: fixed; z-index: 1000; top: 82px; left: 50%; display: flex; align-items: center; gap: 12px; width: min(500px, calc(100vw - 28px)); padding: 13px 14px; border: 1px solid #c4e9e1; border-radius: 15px; background: #fbfffe; box-shadow: 0 16px 42px #075e5528; color: var(--teal-950); font-size: 14px; font-weight: 650; transform: translateX(-50%); opacity: 1; transition: opacity .35s ease, transform .35s ease; }
 .toast-success, .toast-info { border-left: 4px solid var(--teal-600); }
 .toast-error { border-left: 4px solid var(--teal-900); }
@@ -312,6 +327,12 @@ h1, h2, h3 { line-height: 1.2; }
   .custom-list-create-form, .custom-list-item-form { align-items: stretch; flex-direction: column; }
   .custom-list-grid { grid-template-columns: 1fr; }
   .custom-list-card-main { min-height: 82px; }
+  .shopping-page-heading { align-items: flex-start; flex-direction: column; }
+  .shopping-page-actions { justify-content: flex-start; }
+  .shopping-page-actions .btn { min-height: 39px; padding: 8px 11px; font-size: 12px; }
+  .favorite-ingredient-create-card { grid-template-columns: 1fr; gap: 15px; }
+  .favorite-ingredient-list { padding: 12px 16px; }
+  .favorite-ingredient-list .list li { align-items: flex-start; flex-direction: column; }
   .toast { top: 68px; font-size: 13px; }
   .container { padding: 24px 16px; }
   .home-shell { padding: 22px 14px 42px; }
