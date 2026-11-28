@@ -165,6 +165,20 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .favorite-on-shopping { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #c5e8e0; border-radius: 999px; background: var(--teal-50); color: var(--teal-800); font-size: 10px; font-weight: 750; white-space: nowrap; }
 .shopping-favorite-mark { margin-left: 8px; vertical-align: middle; }
 .favorite-ingredient-list .list li { gap: 14px; }
+.shopping-items-card { padding: 14px 22px; }
+.shopping-items-list li.shopping-item { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-height: 56px; }
+.shopping-item-label { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 150px; width: auto; margin: 0; color: var(--teal-950); cursor: pointer; font-weight: 500; }
+.shopping-item-label input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: var(--teal-700); }
+.shopping-item-label span { overflow-wrap: anywhere; }
+.shopping-item-label.is-checked span { color: var(--ink-soft); text-decoration: line-through; }
+.shopping-item-tools { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.icon-button { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid #d5ebe6; border-radius: 9px; background: #f8fdfc; color: var(--teal-800); cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+.icon-button svg { width: 15px; height: 15px; }
+.icon-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #a8dcd2; background: var(--teal-100); }
+.icon-button:disabled { cursor: not-allowed; opacity: .4; }
+.icon-button.is-danger { color: var(--teal-900); }
+.shopping-edit-fields { display: grid; flex: 1 1 400px; grid-template-columns: minmax(120px, 1.6fr) minmax(85px, .6fr) minmax(90px, .7fr); gap: 7px; }
+.shopping-edit-fields input { min-width: 0; padding: 8px 10px; font-size: 13px; }
 .toast { position: fixed; z-index: 1000; top: 82px; left: 50%; display: flex; align-items: center; gap: 12px; width: min(500px, calc(100vw - 28px)); padding: 13px 14px; border: 1px solid #c4e9e1; border-radius: 15px; background: #fbfffe; box-shadow: 0 16px 42px #075e5528; color: var(--teal-950); font-size: 14px; font-weight: 650; transform: translateX(-50%); opacity: 1; transition: opacity .35s ease, transform .35s ease; }
 .toast-success, .toast-info { border-left: 4px solid var(--teal-600); }
 .toast-error { border-left: 4px solid var(--teal-900); }
@@ -333,6 +347,11 @@ h1, h2, h3 { line-height: 1.2; }
   .favorite-ingredient-create-card { grid-template-columns: 1fr; gap: 15px; }
   .favorite-ingredient-list { padding: 12px 16px; }
   .favorite-ingredient-list .list li { align-items: flex-start; flex-direction: column; }
+  .shopping-items-card { padding: 10px 14px; }
+  .shopping-items-list li.shopping-item { align-items: center; }
+  .shopping-item-label { flex-basis: 100%; }
+  .shopping-edit-fields { flex-basis: 100%; grid-template-columns: 1fr 1fr; }
+  .shopping-edit-fields input:first-child { grid-column: 1 / -1; }
   .toast { top: 68px; font-size: 13px; }
   .container { padding: 24px 16px; }
   .home-shell { padding: 22px 14px 42px; }

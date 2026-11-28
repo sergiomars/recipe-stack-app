@@ -11,6 +11,19 @@ import { compareAlphabetically } from "@/lib/alphabetical";
 type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean };
 type PendingToggle = { id: number; checked: boolean; previousChecked: boolean };
 type FavoriteIngredient = { name: string };
+type ItemEdit = { name: string; amount: string; unit: string };
+
+function MiniIcon({ name }: { name: "plus" | "minus" | "edit" | "delete" | "save" | "cancel" }) {
+  const paths = {
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    minus: <path d="M5 12h14" />,
+    edit: <><path d="m14 5 5 5M4 20l4.5-.9L19 8.6 15.4 5 4.9 15.5 4 20Z" /></>,
+    delete: <><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
+    save: <><path d="m5 12 4 4L19 6" /></>,
+    cancel: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
 
 function queueKey(userId: string) { return `shopping-toggle-queue:${userId}`; }
 function readQueue(userId: string): PendingToggle[] {
@@ -36,6 +49,9 @@ export default function Shopping() {
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState("");
   const [favoriteNames, setFavoriteNames] = useState<Set<string>>(new Set());
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [edit, setEdit] = useState<ItemEdit>({ name: "", amount: "", unit: "" });
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const supabase = useMemo(() => createClient(), []);
@@ -125,6 +141,48 @@ export default function Shopping() {
     else showToast("Änderung vorgemerkt und wird synchronisiert, sobald eine Verbindung besteht.", "info");
   }
 
+  function startEditing(item: Item) {
+    setEditingId(item.id);
+    setEdit({ name: item.name, amount: item.amount ?? "", unit: item.unit ?? "" });
+  }
+
+  async function updateItem(item: Item, changes: Partial<Pick<Item, "name" | "amount" | "unit">>) {
+    if (updatingId !== null) return;
+    const previous = item;
+    const updated = { ...item, ...changes };
+    setUpdatingId(item.id);
+    setItems(current => current.map(entry => entry.id === item.id ? updated : entry).sort((a, b) => compareAlphabetically(a.name, b.name)));
+    const { error } = await supabase.from("shopping_items").update(changes).eq("id", item.id);
+    if (error) {
+      setItems(current => current.map(entry => entry.id === item.id ? previous : entry).sort((a, b) => compareAlphabetically(a.name, b.name)));
+      showToast(`Eintrag konnte nicht gespeichert werden: ${error.message}`, "error");
+    }
+    setUpdatingId(null);
+    return !error;
+  }
+
+  async function adjustAmount(item: Item, direction: 1 | -1) {
+    const current = item.amount?.trim() ?? "";
+    if (current && !/^\d+(?:[.,]\d+)?$/.test(current)) {
+      showToast("Diese Menge ist nicht numerisch. Bearbeite sie über das Stiftsymbol.", "info");
+      return;
+    }
+    const value = current ? Number(current.replace(",", ".")) : 0;
+    const decimals = current.includes(".") || current.includes(",") ? current.split(/[.,]/)[1]?.length ?? 1 : 0;
+    const step = decimals ? Math.pow(10, -Math.min(decimals, 3)) : 1;
+    if (direction < 0 && value <= 0) return;
+    const next = direction > 0 ? value + (current ? step : 1) : Math.max(0, value - step);
+    const nextAmount = next <= 0 ? null : Number(next.toFixed(3)).toString();
+    await updateItem(item, { amount: nextAmount });
+  }
+
+  async function saveEdit(item: Item) {
+    const cleanName = edit.name.trim();
+    if (!cleanName) { showToast("Bitte gib einen Namen ein.", "error"); return; }
+    const saved = await updateItem(item, { name: cleanName, amount: edit.amount.trim() || null, unit: edit.unit.trim() || null });
+    if (saved) setEditingId(null);
+  }
+
   async function remove(id: number) {
     const { error } = await supabase.from("shopping_items").delete().eq("id", id);
     if (error) { showToast(error.message, "error"); return; }
@@ -149,9 +207,20 @@ export default function Shopping() {
   return <AuthGate><main className="container">
     <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
     <div className="row"><input value={name} onChange={event => setName(event.target.value)} placeholder="Manuell hinzufügen…" onKeyDown={event => event.key === "Enter" && add()} /><button className="btn" onClick={add}>+ Hinzufügen</button></div>
-    <div className="space" /><div className="card"><ul className="list">{items.map(item => <li key={item.id}>
-      <label style={{ margin: 0, fontWeight: 400, textDecoration: item.checked ? "line-through" : undefined, opacity: item.checked ? 0.55 : 1 }}><input type="checkbox" checked={item.checked} onChange={() => toggle(item)} style={{ width: "auto", marginRight: 8 }} />{[item.amount, item.unit, item.name].filter(Boolean).join(" ")}{favoriteNames.has(normalize(item.name)) && <span className="favorite-on-shopping shopping-favorite-mark">★ Lieblingszutat</span>}</label>
-      <button className="btn danger" onClick={() => remove(item.id)} aria-label={`${item.name} löschen`}>×</button>
+    <div className="space" /><div className="card shopping-items-card"><ul className="list shopping-items-list">{items.map(item => <li key={item.id} className="shopping-item">
+      {editingId === item.id ? <>
+        <div className="shopping-edit-fields"><input aria-label="Zutatenname" value={edit.name} onChange={event => setEdit(current => ({ ...current, name: event.target.value }))} /><input aria-label="Menge" inputMode="decimal" placeholder="Menge" value={edit.amount} onChange={event => setEdit(current => ({ ...current, amount: event.target.value }))} /><input aria-label="Einheit" placeholder="Einheit" value={edit.unit} onChange={event => setEdit(current => ({ ...current, unit: event.target.value }))} /></div>
+        <div className="shopping-item-tools"><button className="icon-button" onClick={() => saveEdit(item)} disabled={updatingId === item.id} aria-label="Änderungen speichern" title="Speichern"><MiniIcon name="save" /></button><button className="icon-button" onClick={() => setEditingId(null)} aria-label="Bearbeitung abbrechen" title="Abbrechen"><MiniIcon name="cancel" /></button></div>
+      </> : <>
+        <label className={`shopping-item-label${item.checked ? " is-checked" : ""}`}><input type="checkbox" checked={item.checked} onChange={() => toggle(item)} /><span>{[item.amount, item.unit, item.name].filter(Boolean).join(" ")}</span></label>
+        {favoriteNames.has(normalize(item.name)) && <span className="favorite-on-shopping shopping-favorite-mark">★ Lieblingszutat</span>}
+        <div className="shopping-item-tools">
+          <button className="icon-button" onClick={() => adjustAmount(item, -1)} disabled={updatingId === item.id || !item.amount || !/^\d+(?:[.,]\d+)?$/.test(item.amount) || Number(item.amount.replace(",", ".")) <= 0} aria-label={`Menge von ${item.name} verringern`} title="Menge verringern"><MiniIcon name="minus" /></button>
+          <button className="icon-button" onClick={() => adjustAmount(item, 1)} disabled={updatingId === item.id} aria-label={`Menge von ${item.name} erhöhen`} title="Menge erhöhen"><MiniIcon name="plus" /></button>
+          <button className="icon-button" onClick={() => startEditing(item)} aria-label={`${item.name} bearbeiten`} title="Bearbeiten"><MiniIcon name="edit" /></button>
+          <button className="icon-button is-danger" onClick={() => remove(item.id)} aria-label={`${item.name} löschen`} title="Löschen"><MiniIcon name="delete" /></button>
+        </div>
+      </>}
     </li>)}</ul>{!items.length && <p className="muted">Die Einkaufsliste ist leer. Füge Einträge manuell hinzu oder übernimm Zutaten aus deinen Menüs.</p>}</div>
   </main></AuthGate>;
 }
