@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
+import AuthGate from "@/components/AuthGate";
 
 export default function NewRecipe() {
   const router = useRouter();
@@ -24,7 +25,10 @@ export default function NewRecipe() {
   }, [supabase]);
 
   async function save(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { router.replace("/login"); return; }
+    setBusy(true);
     const { data: recipe, error } = await supabase
       .from("recipes")
       .insert({title, description, category:null})
@@ -49,7 +53,7 @@ export default function NewRecipe() {
     router.push(`/recipes/${recipe.id}`);
   }
 
-  return <main className="container">
+  return <AuthGate><main className="container">
     <h1>Neues Rezept</h1>
     <form className="form" onSubmit={save}>
       <label>Titel</label><input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="z.B. Spaghetti Carbonara"/>
@@ -62,5 +66,5 @@ export default function NewRecipe() {
       <div className="space" />
       <button className="btn" disabled={busy}>{busy ? "Speichere..." : "Rezept speichern"}</button>
     </form>
-  </main>;
+  </main></AuthGate>;
 }

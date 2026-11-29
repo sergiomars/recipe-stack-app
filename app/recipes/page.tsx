@@ -52,18 +52,18 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     <main className="container">
       {error && <div className="card" role="alert">Rezepte konnten nicht geladen werden: {error.message}</div>}
       {user && <section className="recipe-section">
-        <div className="section-heading recipes-section-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} /></div>
+        <div className="section-heading recipes-section-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} canCreateRecipe /></div>
         {favoritesError && <div className="card" role="alert">Favoriten konnten nicht geladen werden: {favoritesError}</div>}
         {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite />)}</div> : <div className="card muted">{selectedCategoryIds.length ? "Keine Favoriten in diesen Kategorien." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
       </section>}
       <section className="recipe-section">
         <div className={`section-heading recipes-section-heading${user ? " recipes-all-heading" : ""}`}>
           <div><h2>Alle Rezepte</h2></div>
-          {!user && <RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} />}
+          {!user && <RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} canCreateRecipe={false} />}
         </div>
         <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite={false} canFavorite={Boolean(user)} />)}</div>
       </section>
-      {!error && !filteredRecipes.length && <div className="card">{selectedCategoryIds.length ? "Keine Rezepte in diesen Kategorien." : <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></>}</div>}
+      {!error && !filteredRecipes.length && <div className="card">{selectedCategoryIds.length ? "Keine Rezepte in diesen Kategorien." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
     </main>
   );
 }

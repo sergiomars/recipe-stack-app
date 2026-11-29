@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 type Category = { id: string; name: string };
 
-export default function RecipesToolbar({ categories, selectedCategoryIds }: { categories: Category[]; selectedCategoryIds: string[] }) {
+export default function RecipesToolbar({ categories, selectedCategoryIds, canCreateRecipe }: { categories: Category[]; selectedCategoryIds: string[]; canCreateRecipe: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState(selectedCategoryIds);
   const [open, setOpen] = useState(false);
@@ -39,6 +39,6 @@ export default function RecipesToolbar({ categories, selectedCategoryIds }: { ca
         <button type="button" className="btn recipe-filter-apply" onClick={applyFilters}>Filter anwenden</button>
       </div>
     </details>
-    <Link className="btn" href="/recipes/new">+ Rezept</Link>
+    {canCreateRecipe && <Link className="btn" href="/recipes/new">+ Rezept</Link>}
   </div>;
 }
