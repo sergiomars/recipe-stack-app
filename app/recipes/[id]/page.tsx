@@ -23,7 +23,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
   const sortedIngredients=[...(ingredients??[])].sort((a,b)=>compareAlphabetically(a.name,b.name));
 
   return <main className="container">
-    {recipe.created_by&&<span className="badge recipe-author-badge">{isOwner?"Von dir erstellt":"Community-Rezept"}</span>}
+    {recipe.created_by&&<span className="badge recipe-author-badge">{isOwner?"Von dir erstellt":recipe.created_by_name?`Erstellt von ${recipe.created_by_name}`:"Community-Rezept"}</span>}
     {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
     <h1>{recipe.title}</h1><p className="muted">{recipe.description}</p>
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user && <FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)} />}{isOwner && <Link className="btn secondary" href={`/recipes/${id}/edit`}>Bearbeiten</Link>}{user && <HideRecipeButton recipeId={id} initiallyHidden={Boolean(hiddenRecipe)} />}</div>

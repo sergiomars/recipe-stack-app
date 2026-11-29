@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type Category = { id: string; name: string };
 type Recipe = {
-  id: string; title: string; description: string | null;
+  id: string; title: string; description: string | null; created_by: string | null; created_by_name: string | null;
   categories: { category: Category | Category[] | null }[];
   ingredients: { id: number; name: string; amount: string | null; unit: string | null }[];
   steps: { id: number; step_number: number; description: string }[];
@@ -90,7 +90,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
       {recipes.length ? <ul className="list admin-recipe-list">{recipes.map(recipe => {
         const names = recipe.categories.flatMap(link => relationArray(link.category).map(category => category.name)).sort(compareAlphabetically);
         return <li key={recipe.id}>
-          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">{names.join(" · ") || "Ohne Kategorie"}</small></div>
+          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || (recipe.created_by ? "Name nicht hinterlegt" : "Import / System")}</small><small className="muted">{names.join(" · ") || "Ohne Kategorie"}</small></div>
           <div className="row"><button className="btn secondary" disabled={busy} onClick={() => startEditing(recipe)}>Bearbeiten</button><button className="btn danger" disabled={busy} onClick={() => deleteRecipe(recipe)}>Löschen</button></div>
         </li>;
       })}</ul> : <div className="admin-empty"><strong>Keine Rezepte gefunden</strong><span>Die Rezeptbibliothek ist momentan leer.</span></div>}
