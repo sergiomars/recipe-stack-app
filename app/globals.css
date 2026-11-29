@@ -221,6 +221,19 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .recipe-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .recipe-author-badge { border-color: #b9e3da; background: #eaf8f4; color: var(--teal-800); }
+.recipe-hidden-status { display: inline-flex; align-items: center; min-height: 42px; padding: 9px 13px; border: 1px solid #c6e8e1; border-radius: 12px; background: #f6fcfa; color: var(--teal-800); font-size: 13px; font-weight: 700; }
+.recipe-hidden-status:hover { background: var(--teal-100); }
+.btn svg { width: 17px; height: 17px; }
+.hidden-recipes-page { max-width: 1000px; }
+.hidden-recipes-card { padding: 14px 24px; }
+.hidden-recipes-list li { padding: 16px 0; }
+.hidden-recipe-copy { display: grid; gap: 5px; min-width: 0; }
+.hidden-recipe-copy strong { color: var(--teal-950); }
+.hidden-recipe-copy small { max-width: 650px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.hidden-recipes-entry { display: flex; justify-content: center; padding: 28px 0 8px; }
+.hidden-recipes-entry a { display: inline-flex; align-items: center; gap: 9px; color: var(--teal-800); font-size: 13px; font-weight: 750; }
+.hidden-recipes-entry a:hover { color: var(--teal-950); }
+.hidden-recipes-entry span { font-size: 17px; }
 .recipe-card-link { display: block; }
 .recipe-card-link h3 { margin: 5px 0 8px; }
 .recipe-card-link p { margin-bottom: 0; }
@@ -368,6 +381,9 @@ h1, h2, h3 { line-height: 1.2; }
   .custom-list-create-form, .custom-list-item-form { align-items: stretch; flex-direction: column; }
   .custom-list-grid { grid-template-columns: 1fr; }
   .custom-list-card-main { min-height: 82px; }
+  .hidden-recipes-card { padding: 10px 15px; }
+  .hidden-recipes-list li { align-items: flex-start; flex-direction: column; }
+  .hidden-recipes-list .btn { align-self: flex-start; }
   .shopping-page-heading { align-items: flex-start; flex-direction: column; }
   .shopping-page-actions { justify-content: flex-start; }
   .shopping-page-actions .btn { min-height: 39px; padding: 8px 11px; font-size: 12px; }

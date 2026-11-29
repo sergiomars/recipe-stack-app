@@ -38,15 +38,22 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const ownRecipesOnly = Boolean(user && createdBy === "me");
 
   let favoriteIds = new Set<string>();
+  let hiddenRecipeIds = new Set<string>();
   let favoritesError = "";
   if (user) {
-    const { data: favorites, error: favoriteError } = await supabase.from("recipe_favorites").select("recipe_id");
+    const [{ data: favorites, error: favoriteError }, { data: hidden, error: hiddenError }] = await Promise.all([
+      supabase.from("recipe_favorites").select("recipe_id"),
+      supabase.from("recipe_hidden_by_users").select("recipe_id"),
+    ]);
     if (favoriteError) favoritesError = favoriteError.message;
     else favoriteIds = new Set((favorites ?? []).map(favorite => favorite.recipe_id));
+    if (hiddenError) favoritesError ||= hiddenError.message;
+    else hiddenRecipeIds = new Set((hidden ?? []).map(item => item.recipe_id));
   }
 
   const filteredRecipes = (recipes ?? []).filter(recipe =>
-    (!selectedCategoryIds.length || recipe.categories?.some((link: any) => relationArray(link.category).some((category: any) => selectedCategoryIds.includes(category.id))))
+    !hiddenRecipeIds.has(recipe.id)
+    && (!selectedCategoryIds.length || recipe.categories?.some((link: any) => relationArray(link.category).some((category: any) => selectedCategoryIds.includes(category.id))))
     && (!ownRecipesOnly || recipe.created_by === user?.id)
   );
   const favoriteRecipes = filteredRecipes.filter(recipe => favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
@@ -68,6 +75,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
       </section>
       {!error && !filteredRecipes.length && <div className="card">{ownRecipesOnly ? "Du hast noch keine Rezepte erstellt." : selectedCategoryIds.length ? "Keine Rezepte in diesen Kategorien." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
+      {user && <div className="hidden-recipes-entry"><Link href="/recipes/hidden">Ausgeblendete Rezepte verwalten <span aria-hidden="true">→</span></Link></div>}
     </main>
   );
 }
