@@ -169,7 +169,8 @@ export default function Shopping() {
     }
     const value = current ? Number(current.replace(",", ".")) : 0;
     const decimals = current.includes(".") || current.includes(",") ? current.split(/[.,]/)[1]?.length ?? 1 : 0;
-    const step = decimals ? Math.pow(10, -Math.min(decimals, 3)) : 1;
+    const integerDigits = Math.floor(value).toString().length;
+    const step = decimals ? Math.pow(10, -Math.min(decimals, 3)) : Math.pow(10, Math.max(0, integerDigits - 1));
     if (direction < 0 && value <= 0) return;
     const next = direction > 0 ? value + (current ? step : 1) : Math.max(0, value - step);
     const nextAmount = next <= 0 ? null : Number(next.toFixed(3)).toString();
