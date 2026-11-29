@@ -210,11 +210,9 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-filter-option { display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 9px; border-radius: 9px; color: var(--teal-900); font-size: 13px; font-weight: 550; cursor: pointer; }
 .recipe-filter-option:hover { background: var(--teal-50); }
 .recipe-filter-option input { flex: 0 0 17px; width: 17px; height: 17px; margin: 0; accent-color: var(--teal-700); }
-.recipe-filter-future { display: grid; gap: 4px; padding: 12px 10px; border: 1px dashed #cfe7e2; border-radius: 11px; background: #f8fcfb; }
+.recipe-filter-future { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed #cfe7e2; border-radius: 11px; background: #f8fcfb; }
 .recipe-filter-future span { font-size: 11px; font-weight: 750; }
-.recipe-filter-future small { color: var(--ink-soft); font-size: 11px; }
-.recipe-filter-future b { width: fit-content; margin-top: 2px; padding: 4px 7px; border-radius: 999px; background: var(--teal-100); color: var(--teal-800); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
-.recipe-filter-apply { width: 100%; margin-top: 13px; }
+.recipe-filter-future b { width: fit-content; flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; background: var(--teal-100); color: var(--teal-800); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
 .recipes-section-heading { align-items: center; }
 .recipes-section-heading .section-heading { margin: 0; }
 .recipes-all-heading { margin-bottom: 16px; }
@@ -397,6 +395,8 @@ h1, h2, h3 { line-height: 1.2; }
   .section-heading { align-items: start; flex-direction: column; }
   .recipes-section-heading { align-items: flex-start; }
   .recipes-toolbar { justify-content: flex-start; width: 100%; }
+  .recipes-favorites-heading { flex-direction: column-reverse; align-items: stretch; }
+  .recipes-favorites-heading .recipes-toolbar { justify-content: flex-end; }
   .recipe-filter-popover { left: 0; right: auto; }
   .recipes-toolbar > .btn { white-space: nowrap; }
   .list li { align-items: flex-start; }
