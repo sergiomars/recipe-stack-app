@@ -31,7 +31,7 @@ export default function NewRecipe() {
     setBusy(true);
     const { data: recipe, error } = await supabase
       .from("recipes")
-      .insert({title, description, category:null})
+      .insert({title, description, category:null, created_by:user.id})
       .select("id").single();
     if (error || !recipe) { showToast(error?.message ?? "Rezept konnte nicht erstellt werden.","error"); setBusy(false); return; }
 
