@@ -22,8 +22,8 @@ function RecipeCard({ recipe, favorite, canFavorite }: { recipe: any; favorite: 
   </article>;
 }
 
-export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  const { category: requestedCategoryId } = await searchParams;
+export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ category?: string | string[] }> }) {
+  const { category: requestedCategoryIds } = await searchParams;
   const supabase = await createSupabaseServerClient();
   const [{ data: recipes, error }, { data: { user } }, { data: categories }] = await Promise.all([
     supabase.from("recipes")
@@ -33,7 +33,8 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     supabase.from("recipe_categories").select("id,name").order("name"),
   ]);
   const categoryOptions = [...(categories ?? [])].sort((a, b) => compareAlphabetically(a.name, b.name));
-  const selectedCategoryId = categoryOptions.some(category => category.id === requestedCategoryId) ? requestedCategoryId! : "";
+  const requestedIds = Array.isArray(requestedCategoryIds) ? requestedCategoryIds : requestedCategoryIds ? [requestedCategoryIds] : [];
+  const selectedCategoryIds = [...new Set(requestedIds.filter(id => categoryOptions.some(category => category.id === id)))];
 
   let favoriteIds = new Set<string>();
   let favoritesError = "";
@@ -43,24 +44,26 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     else favoriteIds = new Set((favorites ?? []).map(favorite => favorite.recipe_id));
   }
 
-  const filteredRecipes = (recipes ?? []).filter(recipe => !selectedCategoryId || recipe.categories?.some((link: any) => relationArray(link.category).some((category: any) => category.id === selectedCategoryId)));
+  const filteredRecipes = (recipes ?? []).filter(recipe => !selectedCategoryIds.length || recipe.categories?.some((link: any) => relationArray(link.category).some((category: any) => selectedCategoryIds.includes(category.id))));
   const favoriteRecipes = filteredRecipes.filter(recipe => favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
   const otherRecipes = filteredRecipes.filter(recipe => !favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
 
   return (
     <main className="container">
-      <RecipesToolbar categories={categoryOptions} selectedCategoryId={selectedCategoryId} />
       {error && <div className="card" role="alert">Rezepte konnten nicht geladen werden: {error.message}</div>}
       {user && <section className="recipe-section">
-        <div className="section-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div></div>
+        <div className="section-heading recipes-section-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} /></div>
         {favoritesError && <div className="card" role="alert">Favoriten konnten nicht geladen werden: {favoritesError}</div>}
-        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite />)}</div> : <div className="card muted">{selectedCategoryId ? "Keine Favoriten in dieser Kategorie." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
+        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite />)}</div> : <div className="card muted">{selectedCategoryIds.length ? "Keine Favoriten in diesen Kategorien." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
       </section>}
       <section className="recipe-section">
-        {user && <div className="section-heading"><div><h2>Alle Rezepte</h2><p>Stöbere in deiner Rezeptsammlung.</p></div></div>}
+        <div className={`section-heading recipes-section-heading${user ? " recipes-all-heading" : ""}`}>
+          <div><h2>Alle Rezepte</h2></div>
+          {!user && <RecipesToolbar categories={categoryOptions} selectedCategoryIds={selectedCategoryIds} />}
+        </div>
         <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite={false} canFavorite={Boolean(user)} />)}</div>
       </section>
-      {!error && !filteredRecipes.length && <div className="card">{selectedCategoryId ? "Keine Rezepte in dieser Kategorie." : <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></>}</div>}
+      {!error && !filteredRecipes.length && <div className="card">{selectedCategoryIds.length ? "Keine Rezepte in diesen Kategorien." : <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></>}</div>}
     </main>
   );
 }
