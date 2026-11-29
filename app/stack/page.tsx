@@ -22,7 +22,7 @@ export default function Stack(){
  async function remove(id:number){
   const {error}=await supabase.from("recipe_stack").delete().eq("id",id);
   if(error){showToast(`Rezept konnte nicht entfernt werden: ${error.message}`,"error");return;}
-  showToast("Rezept aus deinen Menüs entfernt.");
+  showToast("Rezept aus deinen Menüs und zukünftigen Kalenderzuweisungen entfernt.");
   await load();
  }
  async function addStackToShopping(){

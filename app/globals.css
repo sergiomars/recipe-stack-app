@@ -242,6 +242,40 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .hidden-recipes-entry a { display: inline-flex; align-items: center; gap: 9px; color: var(--teal-800); font-size: 13px; font-weight: 750; }
 .hidden-recipes-entry a:hover { color: var(--teal-950); }
 .hidden-recipes-entry span { font-size: 17px; }
+.calendar-page { max-width: 1280px; }
+.calendar-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.calendar-header h1 { margin: 9px 0 5px; color: var(--teal-950); font-size: clamp(34px, 5vw, 48px); letter-spacing: -.055em; }
+.calendar-header p { margin: 0; }
+.calendar-week-navigation { display: flex; align-items: center; gap: 9px; }
+.calendar-week-navigation > strong { min-width: 126px; color: var(--teal-950); font-size: 13px; text-align: center; }
+.calendar-week-navigation > .btn { min-height: 37px; padding: 8px 12px; font-size: 12px; }
+.calendar-event-form-card { display: grid; grid-template-columns: minmax(185px, .7fr) minmax(0, 1.3fr); align-items: center; gap: 22px; margin-bottom: 21px; padding: 20px 23px; }
+.calendar-event-form-card h2 { margin: 0 0 5px; font-size: 18px; }
+.calendar-event-form-card p { margin: 0; font-size: 12px; }
+.calendar-event-form { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(205px, 1.1fr) minmax(116px, .55fr) auto; align-items: end; gap: 9px; }
+.calendar-event-form > input, .calendar-event-form label input { min-width: 0; min-height: 42px; padding: 9px 10px; font-size: 12px; }
+.calendar-event-form label { display: grid; gap: 5px; margin: 0; color: var(--ink-soft); font-size: 10px; font-weight: 700; }
+.calendar-event-form > .btn { min-height: 42px; padding: 9px 12px; white-space: nowrap; }
+.calendar-week-scroll { overflow-x: auto; padding-bottom: 8px; }
+.calendar-week-grid { display: grid; grid-template-columns: repeat(7, minmax(148px, 1fr)); gap: 10px; min-width: 1120px; }
+.calendar-day { min-width: 0; min-height: 350px; padding: 13px 10px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 8px 22px #0a665508; }
+.calendar-day.is-today { border-color: #8ad3c7; box-shadow: 0 0 0 2px #20b8aa19, 0 8px 22px #0a665508; }
+.calendar-day-header { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding: 1px 2px 11px; border-bottom: 1px solid #e7f2ef; }
+.calendar-day-header span { overflow: hidden; color: var(--teal-900); font-size: 12px; font-weight: 800; text-overflow: ellipsis; text-transform: capitalize; white-space: nowrap; }
+.calendar-day-header strong { flex: 0 0 auto; color: var(--ink-soft); font-size: 10px; }
+.calendar-meal-slots { display: grid; gap: 8px; padding: 11px 0 13px; border-bottom: 1px solid #e7f2ef; }
+.calendar-meal-slot { display: grid; gap: 4px; }
+.calendar-slot-label { color: var(--ink-soft); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.calendar-meal-slot select { min-width: 0; padding: 8px 7px; border-radius: 9px; font-size: 10px; }
+.calendar-day-events { display: grid; align-content: start; gap: 7px; padding-top: 11px; }
+.calendar-empty-events { padding: 2px; color: #9ab1ad; font-size: 10px; }
+.calendar-event-chip { position: relative; display: grid; gap: 3px; padding: 8px 25px 8px 8px; border: 1px solid #cdebe4; border-radius: 10px; background: #f1faf8; }
+.calendar-event-title { overflow-wrap: anywhere; color: var(--teal-950); font-size: 11px; }
+.calendar-event-chip > span { color: var(--ink-soft); font-size: 9px; }
+.calendar-event-chip .icon-button { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; font-size: 15px; }
+.calendar-event-chip .icon-button svg { width: 12px; height: 12px; }
+.calendar-footnote { margin-top: 14px; color: var(--ink-soft); font-size: 12px; }
+.calendar-footnote a { color: var(--teal-800); font-weight: 750; text-decoration: underline; }
 .recipe-card-link { display: block; }
 .recipe-card-link h3 { margin: 5px 0 8px; }
 .recipe-card-link p { margin-bottom: 0; }
@@ -361,6 +395,9 @@ h1, h2, h3 { line-height: 1.2; }
   .hero-copy { padding-bottom: 12px; }
   .hero-visual { min-height: 310px; }
   .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calendar-event-form-card { grid-template-columns: 1fr; gap: 14px; }
+  .calendar-event-form { grid-template-columns: minmax(0, 1fr) minmax(110px, .55fr); }
+  .calendar-event-form > input, .calendar-event-form label:nth-of-type(1) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
   .nav { gap: 10px; padding: 9px 13px; }
@@ -392,6 +429,13 @@ h1, h2, h3 { line-height: 1.2; }
   .hidden-recipes-card { padding: 10px 15px; }
   .hidden-recipes-list li { align-items: flex-start; flex-direction: column; }
   .hidden-recipes-list .btn { align-self: flex-start; }
+  .calendar-header { align-items: flex-start; flex-direction: column; }
+  .calendar-week-navigation { width: 100%; justify-content: space-between; }
+  .calendar-week-navigation > strong { flex: 1; }
+  .calendar-event-form-card { padding: 17px; }
+  .calendar-event-form { grid-template-columns: 1fr 1fr; }
+  .calendar-event-form label:nth-of-type(1) { grid-column: 1 / -1; }
+  .calendar-week-grid { min-width: 1120px; }
   .shopping-page-heading { align-items: flex-start; flex-direction: column; }
   .shopping-page-actions { justify-content: flex-start; }
   .shopping-page-actions .btn { min-height: 39px; padding: 8px 11px; font-size: 12px; }

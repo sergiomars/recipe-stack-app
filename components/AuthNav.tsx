@@ -57,6 +57,7 @@ export default function AuthNav() {
     <Link href="/shopping">Einkauf</Link>
     <Link href="/stack">Menüs</Link>
     <Link href="/lists">Listen</Link>
+    <Link href="/calendar">Kalender</Link>
     <details className="account-menu">
       <summary className="account-avatar" aria-label={`Konto${fullName ? ` von ${fullName}` : ""}`} title={fullName || account.email || "Konto"}>{initials}</summary>
       <div className="account-popover">
