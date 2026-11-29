@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
+import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type Category = { id: string; name: string };
 async function getError(response: Response) {
@@ -16,6 +17,7 @@ export default function AdminCategoriesDashboard({ adminEmail }: { adminEmail: s
   const [categories, setCategories] = useState<Category[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
 
   async function loadCategories() {
     const response = await fetch("/api/admin/categories");
@@ -33,7 +35,7 @@ export default function AdminCategoriesDashboard({ adminEmail }: { adminEmail: s
   }
 
   async function deleteCategory(category: Category) {
-    if (!window.confirm(`Kategorie „${category.name}“ löschen? Sie wird auch aus allen Rezepten entfernt.`)) return;
+    if (!await confirm({ title: "Kategorie löschen?", message: `„${category.name}“ wird auch aus allen Rezepten entfernt.` })) return;
     setBusy(true);
     const response = await fetch(`/api/admin/categories?id=${encodeURIComponent(category.id)}`, { method: "DELETE" });
     if (!response.ok) showToast(await getError(response), "error");

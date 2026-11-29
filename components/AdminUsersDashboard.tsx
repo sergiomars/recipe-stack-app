@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
+import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type AdminUser = {
   id: string;
@@ -23,6 +24,7 @@ export default function AdminUsersDashboard({ adminEmail }: { adminEmail: string
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
 
   async function loadUsers() {
     const response = await fetch("/api/admin/users");
@@ -40,7 +42,7 @@ export default function AdminUsersDashboard({ adminEmail }: { adminEmail: string
   }
 
   async function userAction(user: AdminUser, action: "ban" | "unban" | "delete") {
-    if (action === "delete" && !window.confirm(`Benutzer ${user.email ?? user.id} endgültig löschen? Seine Einkaufsliste und geplanten Menüs werden ebenfalls gelöscht.`)) return;
+    if (action === "delete" && !await confirm({ title: "Benutzer löschen?", message: `Benutzer ${user.email ?? user.id} endgültig löschen? Seine Einkaufsliste und geplanten Menüs werden ebenfalls gelöscht.` })) return;
     setBusy(true);
     const response = action === "delete"
       ? await fetch(`/api/admin/users?id=${encodeURIComponent(user.id)}`, { method: "DELETE" })

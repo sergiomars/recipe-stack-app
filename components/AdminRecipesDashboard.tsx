@@ -6,6 +6,7 @@ import AdminSectionHeader from "@/components/AdminSectionHeader";
 import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
+import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type Category = { id: string; name: string };
 type Recipe = {
@@ -27,6 +28,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
   const [stepText, setStepText] = useState("");
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
 
   async function loadData() {
     const [recipeResponse, categoryResponse] = await Promise.all([fetch("/api/admin/recipes"), fetch("/api/admin/categories")]);
@@ -62,7 +64,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
   }
 
   async function deleteRecipe(recipe: Recipe) {
-    if (!window.confirm(`Rezept „${recipe.title}“ endgültig löschen?`)) return;
+    if (!await confirm({ title: "Rezept löschen?", message: `„${recipe.title}“ endgültig löschen? Dieses Rezept wird auch aus den Menüs und Favoriten entfernt.` })) return;
     setBusy(true);
     const response = await fetch(`/api/admin/recipes/${recipe.id}`, { method: "DELETE" });
     if (!response.ok) showToast(await getError(response), "error");

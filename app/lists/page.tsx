@@ -6,6 +6,7 @@ import AuthGate from "@/components/AuthGate";
 import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
+import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type CustomList = { id: string; name: string; created_at: string };
 
@@ -13,6 +14,7 @@ export default function ListsPage() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const supabase = createClient();
 
   async function load() {
@@ -34,7 +36,7 @@ export default function ListsPage() {
   }
 
   async function deleteList(list: CustomList) {
-    if (!window.confirm(`Liste „${list.name}“ und alle Einträge löschen?`)) return;
+    if (!await confirm({ title: "Liste löschen?", message: `„${list.name}“ und alle Einträge werden endgültig gelöscht.` })) return;
     const { error } = await supabase.from("custom_lists").delete().eq("id", list.id);
     if (error) showToast(`Liste konnte nicht gelöscht werden: ${error.message}`, "error");
     else { showToast("Liste gelöscht."); await load(); }
