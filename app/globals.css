@@ -180,6 +180,8 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .shopping-category-select:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; }
 .shopping-item-meta .shopping-favorite-mark { margin: 0; padding: 2px 6px; font-size: 9px; }
 .shopping-item-tools { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.shopping-favorite-button.is-active { border-color: #eddca8; background: #fffaf0; color: #bd8a20; }
+.shopping-favorite-button.is-active svg { fill: currentColor; }
 .icon-button { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid #d5ebe6; border-radius: 9px; background: #f8fdfc; color: var(--teal-800); cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
 .icon-button svg { width: 15px; height: 15px; }
 .icon-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #a8dcd2; background: var(--teal-100); }

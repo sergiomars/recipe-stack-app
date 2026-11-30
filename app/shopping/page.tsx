@@ -12,10 +12,10 @@ type Item = { id: number; name: string; amount: string | null; unit: string | nu
 type ShoppingCategory = "dairy" | "meat" | "bakery" | "produce" | "other";
 type IngredientCategoryRow = { ingredient_key: string; ingredient_name: string; category: Exclude<ShoppingCategory, "other"> };
 type PendingToggle = { id: number; checked: boolean; previousChecked: boolean };
-type FavoriteIngredient = { name: string };
+type FavoriteIngredient = { id: string; name: string };
 type ItemEdit = { name: string; amount: string; unit: string };
 
-function MiniIcon({ name }: { name: "plus" | "minus" | "edit" | "delete" | "save" | "cancel" }) {
+function MiniIcon({ name }: { name: "plus" | "minus" | "edit" | "delete" | "save" | "cancel" | "favorite" }) {
   const paths = {
     plus: <><path d="M12 5v14M5 12h14" /></>,
     minus: <path d="M5 12h14" />,
@@ -23,6 +23,7 @@ function MiniIcon({ name }: { name: "plus" | "minus" | "edit" | "delete" | "save
     delete: <><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
     save: <><path d="m5 12 4 4L19 6" /></>,
     cancel: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    favorite: <path d="m12 3.8 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.82l-5.1 2.68.97-5.68-4.12-4.02 5.7-.83L12 3.8Z" />,
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -59,10 +60,12 @@ export default function Shopping() {
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState("");
   const [favoriteNames, setFavoriteNames] = useState<Set<string>>(new Set());
+  const [favoriteIds, setFavoriteIds] = useState<Record<string, string>>({});
   const [ingredientCategories, setIngredientCategories] = useState<Record<string, Exclude<ShoppingCategory, "other">>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
   const [edit, setEdit] = useState<ItemEdit>({ name: "", amount: "", unit: "" });
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [favoriteBusyId, setFavoriteBusyId] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const supabase = useMemo(() => createClient(), []);
@@ -72,7 +75,7 @@ export default function Shopping() {
     if (!userId) return;
     const [{ data, error }, { data: favorites, error: favoriteError }, { data: categoryRows, error: categoryError }] = await Promise.all([
       supabase.from("shopping_items").select("*"),
-      supabase.from("favorite_ingredients").select("name"),
+      supabase.from("favorite_ingredients").select("id,name"),
       supabase.from("shopping_ingredient_categories").select("ingredient_key,ingredient_name,category"),
     ]);
     if (error) { showToast(error.message, "error"); return; }
@@ -82,6 +85,7 @@ export default function Shopping() {
     const visibleItems = (data ?? []).map(item => pending.has(item.id) ? { ...item, checked: pending.get(item.id)! } : item);
     setItems(visibleItems);
     setFavoriteNames(new Set((favorites ?? []).map((item: FavoriteIngredient) => normalize(item.name))));
+    setFavoriteIds(Object.fromEntries((favorites ?? []).map((item: FavoriteIngredient) => [normalize(item.name), item.id])));
     setIngredientCategories(Object.fromEntries((categoryRows ?? []).map((row: IngredientCategoryRow) => [row.ingredient_key, row.category])));
   }, [supabase, userId]);
 
@@ -223,6 +227,32 @@ export default function Shopping() {
     return ingredientCategories[ingredientKey(name)] ?? "other";
   }
 
+  async function toggleFavorite(item: Item) {
+    if (favoriteBusyId !== null) return;
+    const key = normalize(item.name);
+    const existingId = favoriteIds[key];
+    setFavoriteBusyId(item.id);
+    if (existingId) {
+      const { error } = await supabase.from("favorite_ingredients").delete().eq("id", existingId);
+      if (error) showToast(`Lieblingszutat konnte nicht entfernt werden: ${error.message}`, "error");
+      else {
+        setFavoriteIds(current => { const next = { ...current }; delete next[key]; return next; });
+        setFavoriteNames(current => { const next = new Set(current); next.delete(key); return next; });
+        showToast("Lieblingszutat entfernt.", "info");
+      }
+    } else {
+      const cleanName = item.name.trim().replace(/\s+/g, " ");
+      const { data, error } = await supabase.from("favorite_ingredients").insert({ name: cleanName }).select("id").single();
+      if (error) showToast(`Lieblingszutat konnte nicht gespeichert werden: ${error.message}`, "error");
+      else {
+        setFavoriteIds(current => ({ ...current, [key]: data.id }));
+        setFavoriteNames(current => new Set(current).add(key));
+        showToast("Zutat ohne Mengenangabe zu deinen Lieblingszutaten hinzugefügt.");
+      }
+    }
+    setFavoriteBusyId(null);
+  }
+
   async function setIngredientCategory(name: string, category: ShoppingCategory) {
     const cleanName = name.trim().replace(/\s+/g, " ");
     const key = ingredientKey(cleanName);
@@ -266,6 +296,7 @@ export default function Shopping() {
           </select>{favoriteNames.has(normalize(item.name)) && <span className="favorite-on-shopping shopping-favorite-mark">★ Lieblingszutat</span>}</div>
         </div>
         <div className="shopping-item-tools">
+          <button className={`icon-button shopping-favorite-button${favoriteNames.has(normalize(item.name)) ? " is-active" : ""}`} onClick={() => void toggleFavorite(item)} disabled={favoriteBusyId === item.id} aria-label={favoriteNames.has(normalize(item.name)) ? `${item.name} aus Lieblingszutaten entfernen` : `${item.name} ohne Menge zu Lieblingszutaten hinzufügen`} title={favoriteNames.has(normalize(item.name)) ? "Aus Lieblingszutaten entfernen" : "Ohne Menge zu Lieblingszutaten hinzufügen"}><MiniIcon name="favorite" /></button>
           <button className="icon-button" onClick={() => adjustAmount(item, -1)} disabled={updatingId === item.id || !item.amount || !/^\d+(?:[.,]\d+)?$/.test(item.amount) || Number(item.amount.replace(",", ".")) <= 0} aria-label={`Menge von ${item.name} verringern`} title="Menge verringern"><MiniIcon name="minus" /></button>
           <button className="icon-button" onClick={() => adjustAmount(item, 1)} disabled={updatingId === item.id} aria-label={`Menge von ${item.name} erhöhen`} title="Menge erhöhen"><MiniIcon name="plus" /></button>
           <button className="icon-button" onClick={() => startEditing(item)} aria-label={`${item.name} bearbeiten`} title="Bearbeiten"><MiniIcon name="edit" /></button>
