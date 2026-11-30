@@ -166,8 +166,8 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .shopping-favorite-mark { margin-left: 8px; vertical-align: middle; }
 .favorite-ingredient-list .list li { gap: 14px; }
 .shopping-items-card { padding: 14px 22px; }
-.shopping-category-group + .shopping-category-group { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5f1ee; }
-.shopping-category-heading { margin: 0; padding: 2px 0 5px 28px; color: var(--teal-800); font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.shopping-category-group + .shopping-category-group { margin-top: 19px; padding-top: 16px; border-top: 1px solid #dcece8; }
+.shopping-category-heading { margin: 0 0 7px; padding: 10px 13px; border-left: 4px solid var(--teal-600); border-radius: 0 10px 10px 0; background: linear-gradient(90deg, #eaf7f4, #f7fbfa); color: var(--teal-950); font-size: 16px; font-weight: 850; letter-spacing: -.02em; }
 .shopping-category-group .shopping-items-list { margin: 0; }
 .shopping-items-list li.shopping-item { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-height: 56px; }
 .shopping-item-main { display: grid; flex: 1 1 240px; gap: 3px; min-width: 0; }
