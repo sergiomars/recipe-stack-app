@@ -52,6 +52,7 @@ export default function CalendarPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [meals, setMeals] = useState<CalendarMeal[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
   const [eventDateTime, setEventDateTime] = useState(() => toLocalDateTimeValue(new Date()));
   const [eventDuration, setEventDuration] = useState("60");
@@ -87,6 +88,21 @@ export default function CalendarPage() {
   }, [supabase]);
   useEffect(() => { if (userId) void loadWeek(); }, [loadWeek, userId]);
 
+  useEffect(() => {
+    if (!eventDialogOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setEventDialogOpen(false);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [eventDialogOpen]);
+
+  function openEventDialog(day: string, hour: number) {
+    setEventDateTime(`${day}T${String(hour).padStart(2, "0")}:00`);
+    setEventTitle("");
+    setEventDialogOpen(true);
+  }
+
   async function addEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!eventTitle.trim() || !eventDateTime || busy) return;
@@ -97,7 +113,7 @@ export default function CalendarPage() {
       duration_minutes: Number(eventDuration),
     });
     if (error) showToast(`Eintrag konnte nicht erstellt werden: ${error.message}`, "error");
-    else { setEventTitle(""); showToast("Kalendereintrag erstellt."); await loadWeek(); }
+    else { setEventTitle(""); setEventDialogOpen(false); showToast("Kalendereintrag erstellt."); await loadWeek(); }
     setBusy(false);
   }
 
@@ -118,22 +134,14 @@ export default function CalendarPage() {
   }
 
   const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const hours = Array.from({ length: 17 }, (_, index) => index + 6);
   const todayKey = dateKey(new Date());
 
   return <AuthGate><main className="container calendar-page">
     <header className="calendar-header">
-      <div><span className="eyebrow"><span className="eyebrow-dot"/> DEINE WOCHE</span><h1>Kalender</h1><p className="muted">Plane Termine und ordne deine Menüs den Mahlzeiten zu.</p></div>
+      <div><span className="eyebrow"><span className="eyebrow-dot"/> DEINE WOCHE</span><h1>Kalender</h1><p className="muted">Ordne Menüs morgens, mittags oder abends zu. Tippe auf eine Uhrzeit, um einen Termin einzutragen.</p></div>
       <div className="calendar-week-navigation"><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, -7))} aria-label="Vorherige Woche" title="Vorherige Woche">‹</button><strong>{weekLabel(weekStart, addDays(weekEnd, -1))}</strong><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, 7))} aria-label="Nächste Woche" title="Nächste Woche">›</button><button className="btn secondary" onClick={() => setWeekStart(startOfWeek(new Date()))}>Heute</button></div>
     </header>
-
-    <section className="card calendar-event-form-card"><div><h2>Eintrag hinzufügen</h2><p className="muted">Zum Beispiel Termine mit Startzeit und Dauer.</p></div>
-      <form className="calendar-event-form" onSubmit={addEvent}>
-        <input aria-label="Titel des Eintrags" required maxLength={120} placeholder="Was steht an?" value={eventTitle} onChange={event => setEventTitle(event.target.value)} />
-        <label><span>Datum und Zeit</span><input aria-label="Datum und Zeit" type="datetime-local" required value={eventDateTime} onChange={event => setEventDateTime(event.target.value)} /></label>
-        <label className="calendar-duration-field"><span>Dauer in Minuten</span><input aria-label="Dauer in Minuten" type="number" min="1" max="1440" required value={eventDuration} onChange={event => setEventDuration(event.target.value)} /></label>
-        <button className="btn" disabled={busy}>{busy ? "Wird gespeichert…" : "+ Eintrag"}</button>
-      </form>
-    </section>
 
     <section className="calendar-week-scroll" aria-label="Wochenkalender">
       <div className="calendar-week-grid">{weekDays.map(day => {
@@ -145,26 +153,43 @@ export default function CalendarPage() {
           <div className="calendar-meal-slots">{mealTypes.map(mealType => {
             const meal = dayMeals.find(item => item.meal_type === mealType.id);
             const selectedIsInMenus = meal && !recipes.some(recipe => recipe.id === meal.recipe_id);
-            return <div className="calendar-meal-slot" key={mealType.id}>
-              <span className="calendar-slot-label">{mealType.label}</span>
+            return <div className={`calendar-meal-slot${meal ? " is-assigned" : ""}`} key={mealType.id}>
+              <div className="calendar-meal-slot-header"><span className="calendar-slot-label">{mealType.label}</span>{meal && <button className="calendar-meal-remove" onClick={() => assignMeal(key, mealType.id, "")} disabled={busy} aria-label={`${meal.recipeTitle} entfernen`}>×</button>}</div>
+              {meal && <Link className="calendar-assigned-meal" href={`/recipes/${meal.recipe_id}`}>{meal.recipeTitle}</Link>}
               <select aria-label={`${mealType.label} am ${key}`} value={meal?.recipe_id ?? ""} onChange={event => assignMeal(key, mealType.id, event.target.value)} disabled={busy || (!recipes.length && !meal)}>
-                <option value="">{recipes.length ? "Menü zuweisen…" : "Menüs zuerst planen"}</option>
+                <option value="">{recipes.length ? meal ? "Menü ändern…" : "+ Menü zuweisen…" : "Menüs zuerst planen"}</option>
                 {selectedIsInMenus && <option value={meal.recipe_id}>{meal.recipeTitle} (nicht mehr in Menüs)</option>}
                 {recipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.title}</option>)}
               </select>
             </div>;
           })}</div>
-          <div className="calendar-day-events">
-            <span className="calendar-slot-label">Termine</span>
-            {dayEvents.length ? dayEvents.map(event => <div className="calendar-event-chip" key={event.id}>
-              <strong className="calendar-event-title">{event.title}</strong>
-              <span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span>
-              <button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`} title="Eintrag löschen">×</button>
-            </div>) : <small className="calendar-empty-events">Keine Einträge</small>}
+          <div className="calendar-timeline" aria-label={`Termine am ${key}`}>
+            {hours.map(hour => <div className="calendar-hour-row" key={hour}>
+              <button type="button" className="calendar-time-slot" onClick={() => openEventDialog(key, hour)} aria-label={`Termin am ${key} um ${String(hour).padStart(2, "0")}:00 eintragen`}>
+                <time>{String(hour).padStart(2, "0")}:00</time><span aria-hidden="true">+</span>
+              </button>
+              <div className="calendar-hour-events">{dayEvents.filter(event => new Date(event.starts_at).getHours() === hour).map(event => <div className="calendar-event-chip" key={event.id}>
+                <strong className="calendar-event-title">{event.title}</strong>
+                <span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span>
+                <button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`} title="Eintrag löschen">×</button>
+              </div>)}</div>
+            </div>)}
+            {dayEvents.some(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22) && <div className="calendar-outside-hours"><span className="calendar-slot-label">Ausserhalb der Tagesansicht</span>{dayEvents.filter(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22).map(event => <div className="calendar-event-chip" key={event.id}><strong className="calendar-event-title">{event.title}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span><button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`}>×</button></div>)}</div>}
           </div>
         </article>;
       })}</div>
     </section>
     {!recipes.length && <p className="calendar-footnote">Füge zuerst Rezepte zu <Link href="/stack">deinen Menüs</Link> hinzu, um sie im Kalender einzuplanen.</p>}
+    {eventDialogOpen && <div className="calendar-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setEventDialogOpen(false); }}>
+      <section className="calendar-event-dialog" role="dialog" aria-modal="true" aria-labelledby="calendar-event-dialog-title">
+        <div className="calendar-dialog-heading"><div><span className="eyebrow">KALENDEREINTRAG</span><h2 id="calendar-event-dialog-title">Termin eintragen</h2></div><button className="icon-button" type="button" onClick={() => setEventDialogOpen(false)} aria-label="Schliessen">×</button></div>
+        <form className="calendar-dialog-form" onSubmit={addEvent}>
+          <label><span>Titel</span><input autoFocus required maxLength={120} placeholder="Was steht an?" value={eventTitle} onChange={event => setEventTitle(event.target.value)} /></label>
+          <label><span>Datum und Uhrzeit</span><input type="datetime-local" required value={eventDateTime} onChange={event => setEventDateTime(event.target.value)} /></label>
+          <label><span>Dauer in Minuten</span><input type="number" min="1" max="1440" required value={eventDuration} onChange={event => setEventDuration(event.target.value)} /></label>
+          <div className="calendar-dialog-actions"><button className="btn secondary" type="button" onClick={() => setEventDialogOpen(false)}>Abbrechen</button><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Eintrag speichern"}</button></div>
+        </form>
+      </section>
+    </div>}
   </main></AuthGate>;
 }
