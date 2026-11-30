@@ -12,6 +12,7 @@ type Recipe = { id: string; title: string };
 type MealType = "morning" | "lunch" | "evening";
 type CalendarMeal = { id: string; plan_date: string; meal_type: MealType; recipe_id: string; recipeTitle: string };
 type CalendarEvent = { id: string; title: string; starts_at: string; duration_minutes: number };
+type CalendarView = "calendar" | "upcoming";
 const mealTypes: { id: MealType; label: string }[] = [
   { id: "morning", label: "Morgens" },
   { id: "lunch", label: "Mittags" },
@@ -52,6 +53,9 @@ export default function CalendarPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [meals, setMeals] = useState<CalendarMeal[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [view, setView] = useState<CalendarView>("calendar");
+  const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
+  const [upcomingMeals, setUpcomingMeals] = useState<CalendarMeal[]>([]);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
   const [eventDateTime, setEventDateTime] = useState(() => toLocalDateTimeValue(new Date()));
@@ -83,10 +87,24 @@ export default function CalendarPage() {
     setRecipes([...(menuRecipes ?? [])].sort((a,b)=>compareAlphabetically(a.title,b.title)));
   }, [supabase, userId, weekStartKey, weekEndKey]);
 
+  const loadUpcoming = useCallback(async () => {
+    if (!userId) return;
+    const fromNow = new Date();
+    const [{ data: eventRows, error: eventError }, { data: mealRows, error: mealError }] = await Promise.all([
+      supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").gte("starts_at", fromNow.toISOString()).order("starts_at").limit(50),
+      supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes(title)").gte("plan_date", dateKey(new Date())).order("plan_date").limit(50),
+    ]);
+    const error = eventError ?? mealError;
+    if (error) { showToast(`Nächste Termine konnten nicht geladen werden: ${error.message}`, "error"); return; }
+    setUpcomingEvents((eventRows ?? []) as CalendarEvent[]);
+    setUpcomingMeals((mealRows ?? []).map(row => ({ ...row, recipeTitle: relationArray(row.recipe).map(recipe => recipe.title).join("") })) as CalendarMeal[]);
+  }, [supabase, userId]);
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
   }, [supabase]);
   useEffect(() => { if (userId) void loadWeek(); }, [loadWeek, userId]);
+  useEffect(() => { if (userId && view === "upcoming") void loadUpcoming(); }, [loadUpcoming, userId, view]);
 
   useEffect(() => {
     if (!eventDialogOpen) return;
@@ -139,17 +157,23 @@ export default function CalendarPage() {
 
   return <AuthGate><main className="container calendar-page">
     <header className="calendar-header">
-      <div><span className="eyebrow"><span className="eyebrow-dot"/> DEINE WOCHE</span><h1>Kalender</h1><p className="muted">Ordne Menüs morgens, mittags oder abends zu. Tippe auf eine Uhrzeit, um einen Termin einzutragen.</p></div>
-      <div className="calendar-week-navigation"><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, -7))} aria-label="Vorherige Woche" title="Vorherige Woche">‹</button><strong>{weekLabel(weekStart, addDays(weekEnd, -1))}</strong><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, 7))} aria-label="Nächste Woche" title="Nächste Woche">›</button><button className="btn secondary" onClick={() => setWeekStart(startOfWeek(new Date()))}>Heute</button></div>
+      <div><span className="eyebrow"><span className="eyebrow-dot"/> DEINE WOCHE</span><h1>{view === "calendar" ? "Kalender" : "Nächste Termine & Menüs"}</h1><p className="muted">{view === "calendar" ? "Ordne Menüs morgens, mittags oder abends zu. Tippe auf eine Uhrzeit, um einen Termin einzutragen." : "Deine anstehenden Termine und geplanten Mahlzeiten auf einen Blick."}</p></div>
+      {view === "calendar" && <div className="calendar-week-navigation"><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, -7))} aria-label="Vorherige Woche" title="Vorherige Woche">‹</button><strong>{weekLabel(weekStart, addDays(weekEnd, -1))}</strong><button className="icon-button" onClick={() => setWeekStart(current => addDays(current, 7))} aria-label="Nächste Woche" title="Nächste Woche">›</button><button className="btn secondary" onClick={() => setWeekStart(startOfWeek(new Date()))}>Heute</button></div>}
     </header>
 
+    <div className="calendar-view-toggle" role="tablist" aria-label="Kalenderansicht">
+      <button role="tab" aria-selected={view === "calendar"} className={view === "calendar" ? "is-active" : ""} onClick={() => setView("calendar")}>Kalender</button>
+      <button role="tab" aria-selected={view === "upcoming"} className={view === "upcoming" ? "is-active" : ""} onClick={() => setView("upcoming")}>Nächste Termine & Menüs</button>
+    </div>
+
+    {view === "calendar" ? <>
     <section className="calendar-week-scroll" aria-label="Wochenkalender">
       <div className="calendar-week-grid">{weekDays.map(day => {
         const key = dateKey(day);
         const dayMeals = meals.filter(meal => meal.plan_date === key);
         const dayEvents = events.filter(event => dateKey(new Date(event.starts_at)) === key);
         return <article key={key} className={`calendar-day${key === todayKey ? " is-today" : ""}`}>
-          <header className="calendar-day-header"><span>{new Intl.DateTimeFormat("de-CH", { weekday: "long" }).format(day)}</span><strong>{new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" }).format(day)}</strong></header>
+          <header className={`calendar-day-header${key === todayKey ? " is-today-header" : ""}`}><span className="calendar-day-weekday">{new Intl.DateTimeFormat("de-CH", { weekday: "long" }).format(day)}</span><strong>{new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" }).format(day)}</strong>{key === todayKey && <span className="calendar-today-badge">HEUTE</span>}</header>
           <div className="calendar-meal-slots">{mealTypes.map(mealType => {
             const meal = dayMeals.find(item => item.meal_type === mealType.id);
             const selectedIsInMenus = meal && !recipes.some(recipe => recipe.id === meal.recipe_id);
@@ -180,6 +204,14 @@ export default function CalendarPage() {
       })}</div>
     </section>
     {!recipes.length && <p className="calendar-footnote">Füge zuerst Rezepte zu <Link href="/stack">deinen Menüs</Link> hinzu, um sie im Kalender einzuplanen.</p>}
+    </> : <section className="upcoming-calendar-grid">
+      <article className="card upcoming-calendar-card"><div className="upcoming-calendar-heading"><span className="calendar-upcoming-icon" aria-hidden="true">◷</span><div><h2>Nächste Termine</h2><p className="muted">Deine anstehenden Einträge</p></div></div>
+        {upcomingEvents.length ? <ul className="list upcoming-calendar-list">{upcomingEvents.map(event => <li key={event.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(event.starts_at))}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span></time><div><strong>{event.title}</strong><small>{durationLabel(event.duration_minutes)}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Termine geplant</strong><span>Tippe im Kalender auf eine Uhrzeit, um einen Eintrag anzulegen.</span></div>}
+      </article>
+      <article className="card upcoming-calendar-card"><div className="upcoming-calendar-heading"><span className="calendar-upcoming-icon" aria-hidden="true">✦</span><div><h2>Geplante Menüs</h2><p className="muted">Deine nächsten Mahlzeiten</p></div></div>
+        {upcomingMeals.length ? <ul className="list upcoming-calendar-list">{upcomingMeals.map(meal => <li key={meal.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${meal.plan_date}T12:00:00`))}</strong><span>{mealTypes.find(type => type.id === meal.meal_type)?.label}</span></time><div><strong>{meal.recipeTitle}</strong><small>{mealTypes.find(type => type.id === meal.meal_type)?.label}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Menüs geplant</strong><span>Plane Mahlzeiten im Kalender oder füge Rezepte zu deinen Menüs hinzu.</span></div>}
+      </article>
+    </section>}
     {eventDialogOpen && <div className="calendar-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setEventDialogOpen(false); }}>
       <section className="calendar-event-dialog" role="dialog" aria-modal="true" aria-labelledby="calendar-event-dialog-title">
         <div className="calendar-dialog-heading"><div><span className="eyebrow">KALENDEREINTRAG</span><h2 id="calendar-event-dialog-title">Termin eintragen</h2></div><button className="icon-button" type="button" onClick={() => setEventDialogOpen(false)} aria-label="Schliessen">×</button></div>
