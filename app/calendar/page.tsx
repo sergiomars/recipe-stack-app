@@ -41,6 +41,17 @@ function durationLabel(minutes: number) {
   if (!hours) return `${rest} Min.`;
   return rest ? `${hours} Std. ${rest} Min.` : `${hours} Std.`;
 }
+function layoutTimedEvents(events: CalendarEvent[]) {
+  const laneEnds: number[] = [];
+  return [...events].sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()).map(event => {
+    const start = new Date(event.starts_at);
+    const startMinute = start.getHours() * 60 + start.getMinutes();
+    let lane = laneEnds.findIndex(end => end <= startMinute);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = startMinute + event.duration_minutes;
+    return { event, startMinute, lane };
+  }).map(item => ({ ...item, laneCount: Math.max(laneEnds.length, 1) }));
+}
 function weekLabel(start: Date, end: Date) {
   const format = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" });
   return `${format.format(start)} – ${format.format(end)}`;
@@ -172,6 +183,7 @@ export default function CalendarPage() {
         const key = dateKey(day);
         const dayMeals = meals.filter(meal => meal.plan_date === key);
         const dayEvents = events.filter(event => dateKey(new Date(event.starts_at)) === key);
+        const timedEvents = layoutTimedEvents(dayEvents.filter(event => new Date(event.starts_at).getHours() >= 6 && new Date(event.starts_at).getHours() <= 22));
         return <article key={key} className={`calendar-day${key === todayKey ? " is-today" : ""}`}>
           <header className={`calendar-day-header${key === todayKey ? " is-today-header" : ""}`}><span className="calendar-day-weekday">{new Intl.DateTimeFormat("de-CH", { weekday: "long" }).format(day)}</span><strong>{new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" }).format(day)}</strong>{key === todayKey && <span className="calendar-today-badge">HEUTE</span>}</header>
           <div className="calendar-meal-slots">{mealTypes.map(mealType => {
@@ -188,16 +200,19 @@ export default function CalendarPage() {
             </div>;
           })}</div>
           <div className="calendar-timeline" aria-label={`Termine am ${key}`}>
-            {hours.map(hour => <div className="calendar-hour-row" key={hour}>
-              <button type="button" className="calendar-time-slot" onClick={() => openEventDialog(key, hour)} aria-label={`Termin am ${key} um ${String(hour).padStart(2, "0")}:00 eintragen`}>
-                <time>{String(hour).padStart(2, "0")}:00</time><span aria-hidden="true">+</span>
-              </button>
-              <div className="calendar-hour-events">{dayEvents.filter(event => new Date(event.starts_at).getHours() === hour).map(event => <div className="calendar-event-chip" key={event.id}>
+            {hours.map(hour => <button type="button" className="calendar-time-slot" key={hour} onClick={() => openEventDialog(key, hour)} aria-label={`Termin am ${key} um ${String(hour).padStart(2, "0")}:00 eintragen`}>
+              <time>{String(hour).padStart(2, "0")}:00</time><span aria-hidden="true">+</span>
+            </button>)}
+            <div className="calendar-events-overlay">{timedEvents.map(({ event, startMinute, lane, laneCount }) => {
+              const visibleMinutes = Math.min(event.duration_minutes, 23 * 60 - startMinute);
+              const laneWidth = 100 / laneCount;
+              const style = { top: `${((startMinute - 360) / 60) * 42}px`, height: `${Math.max(28, (visibleMinutes / 60) * 42 - 3)}px`, left: `calc(${lane * laneWidth}% + 3px)`, width: `calc(${laneWidth}% - 6px)` };
+              return <div className="calendar-event-block" style={style} key={event.id}>
                 <strong className="calendar-event-title">{event.title}</strong>
                 <span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span>
                 <button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`} title="Eintrag löschen">×</button>
-              </div>)}</div>
-            </div>)}
+              </div>;
+            })}</div>
             {dayEvents.some(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22) && <div className="calendar-outside-hours"><span className="calendar-slot-label">Ausserhalb der Tagesansicht</span>{dayEvents.filter(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22).map(event => <div className="calendar-event-chip" key={event.id}><strong className="calendar-event-title">{event.title}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span><button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`}>×</button></div>)}</div>}
           </div>
         </article>;
