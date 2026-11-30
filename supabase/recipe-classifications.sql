@@ -1,4 +1,4 @@
--- Replace recipe categories with one recipe type and one recipe origin.
+-- Recipe types can be multiple; each recipe has at most one origin.
 -- Existing categories are kept as origins so current recipe data remains visible.
 alter table public.recipe_categories add column if not exists kind text not null default 'origin';
 alter table public.recipe_categories drop constraint if exists recipe_categories_name_key;
@@ -19,9 +19,9 @@ begin
     from public.recipe_category_links links
     join public.recipe_categories assigned on assigned.id = links.category_id
     join public.recipe_categories incoming on incoming.id = new.category_id
-    where links.recipe_id = new.recipe_id and assigned.kind = incoming.kind
+    where links.recipe_id = new.recipe_id and assigned.kind = 'origin' and incoming.kind = 'origin'
   ) then
-    raise exception 'A recipe can have only one value for each classification';
+    raise exception 'A recipe can have only one origin';
   end if;
   return new;
 end;
@@ -41,11 +41,11 @@ security definer
 set search_path = ''
 as $$
 begin
-  if coalesce(cardinality(p_category_ids), 0) > 2 then
-    raise exception 'A recipe can have one type and one origin';
+  if (select count(*) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[]))) <> coalesce(cardinality(p_category_ids), 0) then
+    raise exception 'Unknown recipe type or origin';
   end if;
-  if (select count(distinct kind) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[]))) <> coalesce(cardinality(p_category_ids), 0) then
-    raise exception 'A recipe can have only one value for each classification';
+  if (select count(*) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[])) and kind = 'origin') > 1 then
+    raise exception 'A recipe can have only one origin';
   end if;
 
   update public.recipes set title = p_title, description = p_description, category = null where id = p_recipe_id;

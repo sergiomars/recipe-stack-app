@@ -22,8 +22,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const categoryIds = Array.isArray(body?.categoryIds)
     ? [...new Set(body.categoryIds.filter((value: unknown) => typeof value === "string"))] as string[]
     : null;
-  if (!title || !Array.isArray(body?.ingredients) || !Array.isArray(body?.steps) || !categoryIds || categoryIds.length > 2) {
-    return NextResponse.json({ error: "Titel, Zutaten, Zubereitung sowie höchstens eine Rezeptart und eine Herkunft sind erforderlich." }, { status: 400 });
+  if (!title || !Array.isArray(body?.ingredients) || !Array.isArray(body?.steps) || !categoryIds) {
+    return NextResponse.json({ error: "Titel, Zutaten, Zubereitung und gültige Rezeptarten/Herkunft sind erforderlich." }, { status: 400 });
   }
   const ingredients = body.ingredients
     .filter((item: unknown) => item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string" && (item as { name: string }).name.trim())

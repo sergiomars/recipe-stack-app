@@ -26,7 +26,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
   const [editing, setEditing] = useState<Recipe | null>(null);
   const [ingredientText, setIngredientText] = useState("");
   const [stepText, setStepText] = useState("");
-  const [selectedTypeId, setSelectedTypeId] = useState("");
+  const [selectedTypeIds, setSelectedTypeIds] = useState<string[]>([]);
   const [selectedOriginId, setSelectedOriginId] = useState("");
   const [busy, setBusy] = useState(false);
   const confirm = useConfirm();
@@ -45,7 +45,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     setIngredientText([...recipe.ingredients].sort((a,b)=>compareAlphabetically(a.name,b.name)).map(item => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
     setStepText([...recipe.steps].sort((a, b) => a.step_number - b.step_number).map(step => step.description).join("\n"));
     const assigned = recipe.categories.flatMap(link => relationArray(link.category));
-    setSelectedTypeId(assigned.find(category => category.kind === "type")?.id ?? "");
+    setSelectedTypeIds(assigned.filter(category => category.kind === "type").map(category => category.id));
     setSelectedOriginId(assigned.find(category => category.kind === "origin")?.id ?? "");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -60,7 +60,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     });
     const steps = stepText.split("\n").map(line => line.trim()).filter(Boolean);
     setBusy(true);
-    const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: [selectedTypeId, selectedOriginId].filter(Boolean) }) });
+    const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: [...selectedTypeIds, selectedOriginId].filter(Boolean) }) });
     if (!response.ok) showToast(await getError(response), "error");
     else { showToast("Rezept gespeichert."); setEditing(null); await loadData(); }
     setBusy(false);
@@ -80,7 +80,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     {editing && <section className="card admin-edit-card"><div className="admin-section-title"><div><span className="eyebrow">BEARBEITEN</span><h2>{editing.title}</h2><p className="muted">Änderungen werden direkt für alle Benutzer übernommen.</p></div></div>
       <form key={editing.id} className="form admin-recipe-form" onSubmit={saveRecipe}>
         <label htmlFor="title">Titel</label><input id="title" name="title" required defaultValue={editing.title}/>
-        <label htmlFor="admin-recipe-type">Rezeptart</label><select id="admin-recipe-type" value={selectedTypeId} onChange={event=>setSelectedTypeId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="type").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
+        <label>Rezeptarten (Mehrfachauswahl)</label><div className="category-options">{categories.filter(category=>category.kind==="type").map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={selectedTypeIds.includes(category.id)} onChange={event=>setSelectedTypeIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
         <label htmlFor="admin-recipe-origin">Rezept-Herkunft</label><select id="admin-recipe-origin" value={selectedOriginId} onChange={event=>setSelectedOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <label htmlFor="description">Beschreibung</label><textarea id="description" name="description" defaultValue={editing.description ?? ""}/>
         <label htmlFor="ingredients">Zutaten <span className="muted">(eine Zutat pro Zeile)</span></label><textarea id="ingredients" rows={7} value={ingredientText} onChange={event => setIngredientText(event.target.value)}/>

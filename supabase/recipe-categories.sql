@@ -1,4 +1,4 @@
--- Shared recipe type and origin catalogs. Each recipe can have one of each.
+-- Shared recipe type and origin catalogs. Recipes can have multiple types and one origin.
 create table if not exists public.recipe_categories (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -61,9 +61,9 @@ begin
     select 1 from public.recipe_category_links links
     join public.recipe_categories categories on categories.id = links.category_id
     join public.recipe_categories incoming on incoming.id = new.category_id
-    where links.recipe_id = new.recipe_id and categories.kind = incoming.kind
+    where links.recipe_id = new.recipe_id and categories.kind = 'origin' and incoming.kind = 'origin'
   ) then
-    raise exception 'A recipe can have only one value for each classification';
+    raise exception 'A recipe can have only one origin';
   end if;
   return new;
 end;
@@ -89,11 +89,11 @@ security definer
 set search_path = ''
 as $$
 begin
-  if coalesce(cardinality(p_category_ids), 0) > 2 then
-    raise exception 'A recipe can have one type and one origin';
+  if (select count(*) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[]))) <> coalesce(cardinality(p_category_ids), 0) then
+    raise exception 'Unknown recipe type or origin';
   end if;
-  if (select count(distinct kind) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[]))) <> coalesce(cardinality(p_category_ids), 0) then
-    raise exception 'A recipe can have only one value for each classification';
+  if (select count(*) from public.recipe_categories where id = any(coalesce(p_category_ids, '{}'::uuid[])) and kind = 'origin') > 1 then
+    raise exception 'A recipe can have only one origin';
   end if;
   update public.recipes
   set title = p_title, description = p_description, category = null
