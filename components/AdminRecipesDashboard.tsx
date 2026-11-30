@@ -8,7 +8,7 @@ import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import { useConfirm } from "@/components/ConfirmDialogProvider";
 
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; kind: "type" | "origin" };
 type Recipe = {
   id: string; title: string; description: string | null; created_by: string | null; created_by_name: string | null;
   categories: { category: Category | Category[] | null }[];
@@ -26,7 +26,8 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
   const [editing, setEditing] = useState<Recipe | null>(null);
   const [ingredientText, setIngredientText] = useState("");
   const [stepText, setStepText] = useState("");
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [selectedTypeId, setSelectedTypeId] = useState("");
+  const [selectedOriginId, setSelectedOriginId] = useState("");
   const [busy, setBusy] = useState(false);
   const confirm = useConfirm();
 
@@ -43,7 +44,9 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     setEditing(recipe);
     setIngredientText([...recipe.ingredients].sort((a,b)=>compareAlphabetically(a.name,b.name)).map(item => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
     setStepText([...recipe.steps].sort((a, b) => a.step_number - b.step_number).map(step => step.description).join("\n"));
-    setSelectedCategoryIds(recipe.categories.flatMap(link => relationArray(link.category).map(category => category.id)));
+    const assigned = recipe.categories.flatMap(link => relationArray(link.category));
+    setSelectedTypeId(assigned.find(category => category.kind === "type")?.id ?? "");
+    setSelectedOriginId(assigned.find(category => category.kind === "origin")?.id ?? "");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -57,7 +60,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     });
     const steps = stepText.split("\n").map(line => line.trim()).filter(Boolean);
     setBusy(true);
-    const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: selectedCategoryIds }) });
+    const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: [selectedTypeId, selectedOriginId].filter(Boolean) }) });
     if (!response.ok) showToast(await getError(response), "error");
     else { showToast("Rezept gespeichert."); setEditing(null); await loadData(); }
     setBusy(false);
@@ -73,12 +76,12 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
   }
 
   return <main className="container admin-page">
-    <AdminSectionHeader adminEmail={adminEmail} title="Rezepte verwalten" description="Rezeptdetails, Zutaten, Zubereitung und Kategorien bearbeiten." />
+    <AdminSectionHeader adminEmail={adminEmail} title="Rezepte verwalten" description="Rezeptdetails, Zutaten, Zubereitung, Rezeptarten und Herkünfte bearbeiten." />
     {editing && <section className="card admin-edit-card"><div className="admin-section-title"><div><span className="eyebrow">BEARBEITEN</span><h2>{editing.title}</h2><p className="muted">Änderungen werden direkt für alle Benutzer übernommen.</p></div></div>
       <form key={editing.id} className="form admin-recipe-form" onSubmit={saveRecipe}>
         <label htmlFor="title">Titel</label><input id="title" name="title" required defaultValue={editing.title}/>
-        <label>Kategorien (maximal 3)</label>
-        <div className="category-options">{categories.map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={selectedCategoryIds.includes(category.id)} disabled={!selectedCategoryIds.includes(category.id)&&selectedCategoryIds.length>=3} onChange={event=>setSelectedCategoryIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
+        <label htmlFor="admin-recipe-type">Rezeptart</label><select id="admin-recipe-type" value={selectedTypeId} onChange={event=>setSelectedTypeId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="type").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
+        <label htmlFor="admin-recipe-origin">Rezept-Herkunft</label><select id="admin-recipe-origin" value={selectedOriginId} onChange={event=>setSelectedOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <label htmlFor="description">Beschreibung</label><textarea id="description" name="description" defaultValue={editing.description ?? ""}/>
         <label htmlFor="ingredients">Zutaten <span className="muted">(eine Zutat pro Zeile)</span></label><textarea id="ingredients" rows={7} value={ingredientText} onChange={event => setIngredientText(event.target.value)}/>
         <label htmlFor="steps">Zubereitung <span className="muted">(ein Schritt pro Zeile)</span></label><textarea id="steps" rows={7} value={stepText} onChange={event => setStepText(event.target.value)}/>
@@ -88,13 +91,14 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
     <section className="card admin-management-card">
       <div className="admin-section-title"><div><span className="eyebrow">REZEPTBIBLIOTHEK</span><h2>Alle Rezepte</h2><p className="muted">Wähle ein Rezept, um es zu bearbeiten oder zu löschen.</p></div><span className="admin-count">{recipes.length}</span></div>
       {recipes.length ? <ul className="list admin-recipe-list">{recipes.map(recipe => {
-        const names = recipe.categories.flatMap(link => relationArray(link.category).map(category => category.name)).sort(compareAlphabetically);
+        const classifications = recipe.categories.flatMap(link => relationArray(link.category));
+        const names = [classifications.find(category=>category.kind==="type")?.name, classifications.find(category=>category.kind==="origin")?.name].filter(Boolean);
         return <li key={recipe.id}>
-          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || (recipe.created_by ? "Name nicht hinterlegt" : "Import / System")}</small><small className="muted">{names.join(" · ") || "Ohne Kategorie"}</small></div>
+          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || (recipe.created_by ? "Name nicht hinterlegt" : "Import / System")}</small><small className="muted">{names.join(" · ") || "Ohne Rezeptart oder Herkunft"}</small></div>
           <div className="row"><button className="btn secondary" disabled={busy} onClick={() => startEditing(recipe)}>Bearbeiten</button><button className="btn danger" disabled={busy} onClick={() => deleteRecipe(recipe)}>Löschen</button></div>
         </li>;
       })}</ul> : <div className="admin-empty"><strong>Keine Rezepte gefunden</strong><span>Die Rezeptbibliothek ist momentan leer.</span></div>}
     </section>
-    <div className="admin-related-link"><span>Kategorien pflegen?</span><Link href="/admin/categories">Zur Kategorienverwaltung →</Link></div>
+    <div className="admin-related-link"><span>Rezeptarten und Herkünfte pflegen?</span><Link href="/admin/recipe-types">Rezeptarten →</Link><Link href="/admin/recipe-origins">Rezept-Herkünfte →</Link></div>
   </main>;
 }

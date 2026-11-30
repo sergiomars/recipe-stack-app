@@ -8,7 +8,7 @@ import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import AddToShopping from "@/components/AddToShopping";
-type Item={id:number,position:number,recipe:{id:string,title:string,categories:{category:{name:string}|{name:string}[]|null}[]}};
+type Item={id:number,position:number,recipe:{id:string,title:string,categories:{category:{name:string;kind:string}|{name:string;kind:string}[]|null}[]}};
 type MealPlan={recipe_id:string,plan_date:string,meal_type:"morning"|"lunch"|"evening"};
 const mealLabels={morning:"Morgens",lunch:"Mittags",evening:"Abends"};
 function todayKey(){const today=new Date();return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;}
@@ -19,7 +19,7 @@ export default function Stack(){
  const [busy,setBusy]=useState(false);
  const supabase=createClient();
  async function load(){
-  const {data,error}=await supabase.from("recipe_stack").select("id,position,recipe:recipes(id,title,categories:recipe_category_links(category:recipe_categories(name)))").order("position");
+  const {data,error}=await supabase.from("recipe_stack").select("id,position,recipe:recipes(id,title,categories:recipe_category_links(category:recipe_categories(name,kind)))").order("position");
   if(error){showToast(`Menüs konnten nicht geladen werden: ${error.message}`,"error");return;}
   const menuItems=[...(data as unknown as Item[]??[])].sort((a,b)=>compareAlphabetically(a.recipe.title,b.recipe.title));
   setItems(menuItems);
@@ -55,7 +55,7 @@ export default function Stack(){
  }
  return <AuthGate><main className="container"><h1>Deine Menüs</h1><p className="muted">Rezepte, die du für deine nächsten Mahlzeiten eingeplant hast.</p>
  <div className="row"><button className="btn" onClick={addStackToShopping} disabled={busy||!items.length}>{busy?"Wird hinzugefügt…":"Alle Zutaten zum Einkauf hinzufügen"}</button><Link className="btn secondary" href="/shopping">Einkaufsliste öffnen</Link></div>
- <div className="space"/><div className="grid">{items.map((i,n)=>{const plans=mealPlans.filter(plan=>plan.recipe_id===i.recipe.id);return <div className="card" key={i.id}><span className="badge">#{n+1}</span><h3><Link href={`/recipes/${i.recipe.id}`}>{i.recipe.title}</Link></h3><p className="muted">{i.recipe.categories.flatMap(link=>relationArray(link.category).map(category=>category.name)).join(" · ")}</p>{plans.length>0&&<div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan=><span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}<div className="stack-actions"><AddToShopping recipeId={i.recipe.id}/><Link className="btn secondary" href="/calendar">Kalender</Link><button className="btn secondary" onClick={()=>remove(i.id)}>Aus Menüs entfernen</button></div></div>;})}</div>
+ <div className="space"/><div className="grid">{items.map((i,n)=>{const plans=mealPlans.filter(plan=>plan.recipe_id===i.recipe.id);return <div className="card" key={i.id}><span className="badge">#{n+1}</span><h3><Link href={`/recipes/${i.recipe.id}`}>{i.recipe.title}</Link></h3><p className="muted">{i.recipe.categories.flatMap(link=>relationArray(link.category).map(category=>`${category.kind==="type"?"Art":"Herkunft"}: ${category.name}`)).join(" · ")}</p>{plans.length>0&&<div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan=><span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}<div className="stack-actions"><AddToShopping recipeId={i.recipe.id}/><Link className="btn secondary" href="/calendar">Kalender</Link><button className="btn secondary" onClick={()=>remove(i.id)}>Aus Menüs entfernen</button></div></div>;})}</div>
  {!items.length&&<div className="card">Noch keine Menüs geplant. Öffne ein Rezept und plane es ein.</div>}
  </main></AuthGate>;
 }

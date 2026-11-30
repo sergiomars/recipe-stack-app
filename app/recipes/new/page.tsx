@@ -11,15 +11,16 @@ export default function NewRecipe() {
   const supabase = createClient();
   const [title,setTitle] = useState("");
   const [description,setDescription] = useState("");
-  const [categories,setCategories] = useState<{id:string;name:string}[]>([]);
-  const [categoryIds,setCategoryIds] = useState<string[]>([]);
+  const [categories,setCategories] = useState<{id:string;name:string;kind:"type"|"origin"}[]>([]);
+  const [typeId,setTypeId] = useState("");
+  const [originId,setOriginId] = useState("");
   const [ingredients,setIngredients] = useState("200 g Pasta\n2 Eier\n50 g Parmesan");
   const [steps,setSteps] = useState("Pasta kochen.\nEier und Parmesan verrühren.\nAlles mischen.");
   const [busy,setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.from("recipe_categories").select("id,name").order("name").then(({data,error}) => {
-      if(error) showToast(`Kategorien konnten nicht geladen werden: ${error.message}`,"error");
+    supabase.from("recipe_categories").select("id,name,kind").order("name").then(({data,error}) => {
+      if(error) showToast(`Rezeptarten und Herkünfte konnten nicht geladen werden: ${error.message}`,"error");
       else setCategories(data ?? []);
     });
   }, [supabase]);
@@ -35,9 +36,10 @@ export default function NewRecipe() {
       .select("id").single();
     if (error || !recipe) { showToast(error?.message ?? "Rezept konnte nicht erstellt werden.","error"); setBusy(false); return; }
 
-    if (categoryIds.length) {
-      const {error:categoryError}=await supabase.from("recipe_category_links").insert(categoryIds.map(category_id=>({recipe_id:recipe.id,category_id})));
-      if(categoryError){showToast(`Rezept erstellt, Kategorien konnten nicht gespeichert werden: ${categoryError.message}`,"error");setBusy(false);return;}
+    const classificationIds = [typeId, originId].filter(Boolean);
+    if (classificationIds.length) {
+      const {error:categoryError}=await supabase.from("recipe_category_links").insert(classificationIds.map(category_id=>({recipe_id:recipe.id,category_id})));
+      if(categoryError){showToast(`Rezept erstellt, Rezeptart oder Herkunft konnten nicht gespeichert werden: ${categoryError.message}`,"error");setBusy(false);return;}
     }
 
     const ingredientRows = ingredients.split("\n").filter(Boolean).map(line => {
@@ -58,8 +60,8 @@ export default function NewRecipe() {
     <form className="form" onSubmit={save}>
       <label>Titel</label><input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="z.B. Spaghetti Carbonara"/>
       <label>Beschreibung</label><textarea value={description} onChange={e=>setDescription(e.target.value)} />
-      <label>Kategorien (maximal 3)</label>
-      {categories.length ? <div className="category-options">{categories.map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={categoryIds.includes(category.id)} disabled={!categoryIds.includes(category.id)&&categoryIds.length>=3} onChange={event=>setCategoryIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div> : <p className="muted">Noch keine Kategorien. Ein Admin kann sie im Adminbereich anlegen.</p>}
+      <label htmlFor="recipe-type">Rezeptart</label><select id="recipe-type" value={typeId} onChange={event=>setTypeId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="type").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
+      <label htmlFor="recipe-origin">Rezept-Herkunft</label><select id="recipe-origin" value={originId} onChange={event=>setOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
       <label>Zutaten</label><textarea rows={7} value={ingredients} onChange={e=>setIngredients(e.target.value)} />
       <p className="muted">Eine Zutat pro Zeile, z.B. <code>200 g Pasta</code>.</p>
       <label>Zubereitung</label><textarea rows={7} value={steps} onChange={e=>setSteps(e.target.value)} />

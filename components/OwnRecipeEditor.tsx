@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import { showToast } from "@/lib/toast";
 
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; kind: "type" | "origin" };
 type RecipeData = { title: string; description: string | null };
 type Ingredient = { name: string; amount: string | null; unit: string | null };
 type RecipeStep = { step_number: number; description: string };
@@ -18,7 +18,8 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
   const supabase = useMemo(() => createClient(), []);
   const [recipe, setRecipe] = useState<RecipeData | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const [typeId, setTypeId] = useState("");
+  const [originId, setOriginId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [ingredients, setIngredients] = useState("");
@@ -41,7 +42,7 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
       return;
     }
     const [{ data: categoryData, error: categoryError }, { data: links, error: linksError }, { data: ingredientData, error: ingredientError }, { data: stepData, error: stepError }] = await Promise.all([
-      supabase.from("recipe_categories").select("id,name"),
+      supabase.from("recipe_categories").select("id,name,kind"),
       supabase.from("recipe_category_links").select("category_id").eq("recipe_id", recipeId),
       supabase.from("recipe_ingredients").select("name,amount,unit").eq("recipe_id", recipeId),
       supabase.from("recipe_steps").select("step_number,description").eq("recipe_id", recipeId).order("step_number"),
@@ -53,7 +54,9 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
     setTitle(recipeInfo.title);
     setDescription(recipeInfo.description ?? "");
     setCategories([...(categoryData ?? [])].sort((a,b)=>compareAlphabetically(a.name,b.name)));
-    setCategoryIds((links ?? []).map(link => link.category_id));
+    const linkedIds = new Set((links ?? []).map(link => link.category_id));
+    setTypeId((categoryData ?? []).find(category => category.kind === "type" && linkedIds.has(category.id))?.id ?? "");
+    setOriginId((categoryData ?? []).find(category => category.kind === "origin" && linkedIds.has(category.id))?.id ?? "");
     setIngredients([...(ingredientData ?? [])].sort((a,b)=>compareAlphabetically(a.name,b.name)).map((item: Ingredient) => [item.amount, item.unit, item.name].filter(Boolean).join(" ")).join("\n"));
     setSteps([...(stepData ?? [])].sort((a,b)=>(a as RecipeStep).step_number-(b as RecipeStep).step_number).map((step: RecipeStep) => step.description).join("\n"));
     setLoading(false);
@@ -70,7 +73,7 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
     });
     const response = await fetch(`/api/recipes/${recipeId}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description, ingredients: ingredientRows, steps: steps.split("\n").map(line=>line.trim()).filter(Boolean), categoryIds }),
+      body: JSON.stringify({ title, description, ingredients: ingredientRows, steps: steps.split("\n").map(line=>line.trim()).filter(Boolean), categoryIds: [typeId, originId].filter(Boolean) }),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -89,7 +92,8 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
       <section className="card own-recipe-editor-card"><span className="badge">Von dir erstellt</span><h1>Rezept bearbeiten</h1><p className="muted">Passe Titel, Zutaten und Zubereitung an.</p>
         <form className="form own-recipe-editor-form" onSubmit={save}>
           <label htmlFor="own-recipe-title">Titel</label><input id="own-recipe-title" required value={title} onChange={event=>setTitle(event.target.value)} />
-          <label>Kategorien (maximal 3)</label><div className="category-options">{categories.map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={categoryIds.includes(category.id)} disabled={!categoryIds.includes(category.id)&&categoryIds.length>=3} onChange={event=>setCategoryIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
+          <label htmlFor="own-recipe-type">Rezeptart</label><select id="own-recipe-type" value={typeId} onChange={event=>setTypeId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="type").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
+          <label htmlFor="own-recipe-origin">Rezept-Herkunft</label><select id="own-recipe-origin" value={originId} onChange={event=>setOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
           <label htmlFor="own-recipe-description">Beschreibung</label><textarea id="own-recipe-description" value={description} onChange={event=>setDescription(event.target.value)} />
           <label htmlFor="own-recipe-ingredients">Zutaten <span className="muted">(eine pro Zeile)</span></label><textarea id="own-recipe-ingredients" rows={8} value={ingredients} onChange={event=>setIngredients(event.target.value)} />
           <label htmlFor="own-recipe-steps">Zubereitung <span className="muted">(ein Schritt pro Zeile)</span></label><textarea id="own-recipe-steps" rows={8} value={steps} onChange={event=>setSteps(event.target.value)} />

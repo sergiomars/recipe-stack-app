@@ -16,15 +16,15 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
   const isOwner=Boolean(user&&recipe.created_by===user.id);
   const {data:favorite}=user ? await supabase.from("recipe_favorites").select("recipe_id").eq("recipe_id",id).maybeSingle() : {data:null};
   const {data:hiddenRecipe}=user ? await supabase.from("recipe_hidden_by_users").select("recipe_id").eq("recipe_id",id).maybeSingle() : {data:null};
-  const {data:categoryLinks}=await supabase.from("recipe_category_links").select("category:recipe_categories(name)").eq("recipe_id",id);
+  const {data:categoryLinks}=await supabase.from("recipe_category_links").select("category:recipe_categories(name,kind)").eq("recipe_id",id);
   const {data:ingredients}=await supabase.from("recipe_ingredients").select("*").eq("recipe_id",id).order("id");
   const {data:steps}=await supabase.from("recipe_steps").select("*").eq("recipe_id",id).order("step_number");
-  const categories=(categoryLinks??[]).flatMap(link=>relationArray(link.category)).sort((a,b)=>compareAlphabetically(a.name,b.name));
+  const categories=(categoryLinks??[]).flatMap(link=>relationArray(link.category));
   const sortedIngredients=[...(ingredients??[])].sort((a,b)=>compareAlphabetically(a.name,b.name));
 
   return <main className="container">
     {recipe.created_by&&<span className="badge recipe-author-badge">{isOwner?"Von dir erstellt":recipe.created_by_name?`Erstellt von ${recipe.created_by_name}`:"Community-Rezept"}</span>}
-    {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
+    {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.kind === "type" ? "Rezeptart: " : "Herkunft: "}{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
     <h1>{recipe.title}</h1><p className="muted">{recipe.description}</p>
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user && <FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)} />}{isOwner && <Link className="btn secondary" href={`/recipes/${id}/edit`}>Bearbeiten</Link>}{user && <HideRecipeButton recipeId={id} initiallyHidden={Boolean(hiddenRecipe)} />}</div>
     <div className="space"/>

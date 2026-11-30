@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase";
 const sections = [
   { href: "/admin/users", icon: "♙", label: "Benutzer", description: "Konten einladen, sperren und verwalten.", action: "Benutzer öffnen" },
   { href: "/admin/recipes", icon: "◉", label: "Rezepte", description: "Rezepte, Zutaten und Zubereitung bearbeiten.", action: "Rezepte öffnen" },
-  { href: "/admin/categories", icon: "◈", label: "Kategorien", description: "Kategorien für die Rezeptbibliothek pflegen.", action: "Kategorien öffnen" },
+  { href: "/admin/recipe-types", icon: "◈", label: "Rezeptarten", description: "Pasta, Salate und weitere Arten pflegen.", action: "Rezeptarten öffnen" },
+  { href: "/admin/recipe-origins", icon: "◎", label: "Rezept-Herkünfte", description: "Küchen und Herkünfte der Rezepte pflegen.", action: "Herkünfte öffnen" },
 ];
 
 export default function AdminDashboard({ adminEmail }: { adminEmail: string }) {
