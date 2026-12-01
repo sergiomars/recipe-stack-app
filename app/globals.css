@@ -184,7 +184,6 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .shopping-category-select { width: fit-content; max-width: 190px; min-height: 20px; padding: 1px 17px 1px 0; border: 0; border-radius: 0; background-color: transparent; color: #718e88; font-size: 10px; cursor: pointer; }
 .shopping-category-select:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; }
 .shopping-item-meta .shopping-favorite-mark { margin: 0; padding: 2px 6px; font-size: 9px; }
-.shopping-personal-category-mark { color: var(--teal-700); font-size: 9px; font-weight: 700; }
 .shopping-item-tools { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
 .shopping-favorite-button.is-active { border-color: #eddca8; background: #fffaf0; color: #bd8a20; }
 .shopping-favorite-button.is-active svg { fill: currentColor; }
