@@ -60,6 +60,7 @@ export default function Shopping() {
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState("");
   const [favoriteNames, setFavoriteNames] = useState<Set<string>>(new Set());
+  const [favoriteIngredientOptions, setFavoriteIngredientOptions] = useState<string[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Record<string, string>>({});
   const [ingredientCategories, setIngredientCategories] = useState<Record<string, Exclude<ShoppingCategory, "other">>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -85,6 +86,7 @@ export default function Shopping() {
     const visibleItems = (data ?? []).map(item => pending.has(item.id) ? { ...item, checked: pending.get(item.id)! } : item);
     setItems(visibleItems);
     setFavoriteNames(new Set((favorites ?? []).map((item: FavoriteIngredient) => normalize(item.name))));
+    setFavoriteIngredientOptions([...new Map((favorites ?? []).map((item: FavoriteIngredient) => [normalize(item.name), item.name.trim()])).values()].sort(compareAlphabetically));
     setFavoriteIds(Object.fromEntries((favorites ?? []).map((item: FavoriteIngredient) => [normalize(item.name), item.id])));
     setIngredientCategories(Object.fromEntries((categoryRows ?? []).map((row: IngredientCategoryRow) => [row.ingredient_key, row.category])));
   }, [supabase, userId]);
@@ -283,7 +285,7 @@ export default function Shopping() {
 
   return <AuthGate><main className="container">
     <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
-    <div className="row"><input value={name} onChange={event => setName(event.target.value)} placeholder="Manuell hinzufügen…" onKeyDown={event => event.key === "Enter" && add()} /><button className="btn" onClick={add}>+ Hinzufügen</button></div>
+    <div className="row"><input list="favorite-ingredient-suggestions" value={name} onChange={event => setName(event.target.value)} placeholder="Manuell hinzufügen…" onKeyDown={event => event.key === "Enter" && add()} /><datalist id="favorite-ingredient-suggestions">{favoriteIngredientOptions.map(ingredient => <option key={normalize(ingredient)} value={ingredient} />)}</datalist><button className="btn" onClick={add}>+ Hinzufügen</button></div>
     <div className="space" /><div className="card shopping-items-card">{groupedItems.map(group => <section className="shopping-category-group" key={group.id}>
       <h2 className="shopping-category-heading">{group.label}</h2><ul className="list shopping-items-list">{group.items.map(item => <li key={item.id} className="shopping-item">
       {editingId === item.id ? <>
