@@ -10,7 +10,8 @@ import { compareAlphabetically } from "@/lib/alphabetical";
 
 type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean };
 type ShoppingCategory = "dairy" | "meat" | "bakery" | "produce" | "other";
-type IngredientCategoryRow = { ingredient_key: string; ingredient_name: string; category: Exclude<ShoppingCategory, "other"> };
+type IngredientCategoryRow = { ingredient_key: string; ingredient_name: string; category: ShoppingCategory };
+type IngredientCategoryOverride = { ingredient_key: string; category: ShoppingCategory };
 type PendingToggle = { id: number; checked: boolean; previousChecked: boolean };
 type FavoriteIngredient = { id: string; name: string };
 type ItemEdit = { name: string; amount: string; unit: string };
@@ -50,7 +51,7 @@ const shoppingCategories: { id: ShoppingCategory; label: string }[] = [
   { id: "meat", label: "Fleisch" },
   { id: "bakery", label: "Backwaren" },
   { id: "produce", label: "Obst und Gemüse" },
-  { id: "other", label: "Sonstige" },
+  { id: "other", label: "Sonstige (keine Zuordnung)" },
 ];
 function isNetworkError(error: { message?: string }) {
   return !navigator.onLine || /fetch|network|offline|load failed|connection/i.test(error.message ?? "");
@@ -59,10 +60,13 @@ function isNetworkError(error: { message?: string }) {
 export default function Shopping() {
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState("");
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [favoriteNames, setFavoriteNames] = useState<Set<string>>(new Set());
   const [favoriteIngredientOptions, setFavoriteIngredientOptions] = useState<string[]>([]);
+  const [defaultIngredientOptions, setDefaultIngredientOptions] = useState<string[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Record<string, string>>({});
-  const [ingredientCategories, setIngredientCategories] = useState<Record<string, Exclude<ShoppingCategory, "other">>>({});
+  const [defaultIngredientCategories, setDefaultIngredientCategories] = useState<Record<string, ShoppingCategory>>({});
+  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, ShoppingCategory>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
   const [edit, setEdit] = useState<ItemEdit>({ name: "", amount: "", unit: "" });
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -74,21 +78,25 @@ export default function Shopping() {
 
   const load = useCallback(async () => {
     if (!userId) return;
-    const [{ data, error }, { data: favorites, error: favoriteError }, { data: categoryRows, error: categoryError }] = await Promise.all([
+    const [{ data, error }, { data: favorites, error: favoriteError }, { data: categoryRows, error: categoryError }, { data: overrideRows, error: overrideError }] = await Promise.all([
       supabase.from("shopping_items").select("*"),
       supabase.from("favorite_ingredients").select("id,name"),
       supabase.from("shopping_ingredient_categories").select("ingredient_key,ingredient_name,category"),
+      supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category"),
     ]);
     if (error) { showToast(error.message, "error"); return; }
     if (favoriteError) { showToast(`Lieblingszutaten konnten nicht geladen werden: ${favoriteError.message}`, "error"); return; }
     if (categoryError) { showToast(`Zutatenkategorien konnten nicht geladen werden: ${categoryError.message}`, "error"); return; }
+    if (overrideError) { showToast(`Persönliche Zutatenkategorien konnten nicht geladen werden: ${overrideError.message}`, "error"); return; }
     const pending = new Map(readQueue(userId).map(item => [item.id, item.checked]));
     const visibleItems = (data ?? []).map(item => pending.has(item.id) ? { ...item, checked: pending.get(item.id)! } : item);
     setItems(visibleItems);
     setFavoriteNames(new Set((favorites ?? []).map((item: FavoriteIngredient) => normalize(item.name))));
     setFavoriteIngredientOptions([...new Map((favorites ?? []).map((item: FavoriteIngredient) => [normalize(item.name), item.name.trim()])).values()].sort(compareAlphabetically));
     setFavoriteIds(Object.fromEntries((favorites ?? []).map((item: FavoriteIngredient) => [normalize(item.name), item.id])));
-    setIngredientCategories(Object.fromEntries((categoryRows ?? []).map((row: IngredientCategoryRow) => [row.ingredient_key, row.category])));
+    setDefaultIngredientCategories(Object.fromEntries((categoryRows ?? []).map((row: IngredientCategoryRow) => [row.ingredient_key, row.category])));
+    setDefaultIngredientOptions((categoryRows ?? []).map((row: IngredientCategoryRow) => row.ingredient_name).sort(compareAlphabetically));
+    setCategoryOverrides(Object.fromEntries((overrideRows ?? []).map((row: IngredientCategoryOverride) => [row.ingredient_key, row.category])));
   }, [supabase, userId]);
 
   const syncPending = useCallback(async () => {
@@ -226,7 +234,8 @@ export default function Shopping() {
   }
 
   function categoryFor(name: string): ShoppingCategory {
-    return ingredientCategories[ingredientKey(name)] ?? "other";
+    const key = ingredientKey(name);
+    return categoryOverrides[key] ?? defaultIngredientCategories[key] ?? "other";
   }
 
   async function toggleFavorite(item: Item) {
@@ -258,18 +267,19 @@ export default function Shopping() {
   async function setIngredientCategory(name: string, category: ShoppingCategory) {
     const cleanName = name.trim().replace(/\s+/g, " ");
     const key = ingredientKey(cleanName);
-    const previous = ingredientCategories[key];
-    setIngredientCategories(current => {
+    const previous = categoryOverrides[key];
+    const standard = defaultIngredientCategories[key] ?? "other";
+    setCategoryOverrides(current => {
       const next = { ...current };
-      if (category === "other") delete next[key];
+      if (category === standard) delete next[key];
       else next[key] = category;
       return next;
     });
-    const result = category === "other"
-      ? await supabase.from("shopping_ingredient_categories").delete().eq("ingredient_key", key)
-      : await supabase.from("shopping_ingredient_categories").upsert({ ingredient_key: key, ingredient_name: cleanName, category }, { onConflict: "ingredient_key" });
+    const result = category === standard
+      ? await supabase.from("shopping_ingredient_category_overrides").delete().eq("ingredient_key", key)
+      : await supabase.from("shopping_ingredient_category_overrides").upsert({ ingredient_key: key, category }, { onConflict: "user_id,ingredient_key" });
     if (result.error) {
-      setIngredientCategories(current => {
+      setCategoryOverrides(current => {
         const next = { ...current };
         if (previous) next[key] = previous; else delete next[key];
         return next;
@@ -282,10 +292,20 @@ export default function Shopping() {
     ...category,
     items: items.filter(item => categoryFor(item.name) === category.id).sort((a, b) => compareAlphabetically(a.name, b.name)),
   })).filter(group => group.items.length > 0);
+  const allIngredientSuggestions = [...new Map([...defaultIngredientOptions, ...favoriteIngredientOptions].map(ingredient => [ingredientKey(ingredient), ingredient.trim()])).values()];
+  const matchingSuggestions = name.trim()
+    ? allIngredientSuggestions.filter(ingredient => ingredientKey(ingredient).includes(ingredientKey(name))).sort((a, b) => {
+      const aStarts = ingredientKey(a).startsWith(ingredientKey(name));
+      const bStarts = ingredientKey(b).startsWith(ingredientKey(name));
+      return aStarts === bStarts ? compareAlphabetically(a, b) : aStarts ? -1 : 1;
+    }).slice(0, 10)
+    : [];
 
   return <AuthGate><main className="container">
     <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
-    <div className="row"><input list="favorite-ingredient-suggestions" value={name} onChange={event => setName(event.target.value)} placeholder="Manuell hinzufügen…" onKeyDown={event => event.key === "Enter" && add()} /><datalist id="favorite-ingredient-suggestions">{favoriteIngredientOptions.map(ingredient => <option key={normalize(ingredient)} value={ingredient} />)}</datalist><button className="btn" onClick={add}>+ Hinzufügen</button></div>
+    <div className="row shopping-add-row"><div className="shopping-add-input-wrapper"><input role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && matchingSuggestions.length > 0} aria-controls="shopping-ingredient-suggestions" value={name} onFocus={() => setSuggestionsOpen(true)} onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)} onChange={event => { setName(event.target.value); setSuggestionsOpen(true); }} placeholder="Manuell hinzufügen…" onKeyDown={event => { if (event.key === "Escape") setSuggestionsOpen(false); if (event.key === "Enter") { event.preventDefault(); setSuggestionsOpen(false); void add(); } }} />
+      {suggestionsOpen && matchingSuggestions.length > 0 && <div className="shopping-ingredient-suggestions" id="shopping-ingredient-suggestions" role="listbox" aria-label="Passende Zutaten">{matchingSuggestions.map(ingredient => <button type="button" role="option" aria-selected="false" key={ingredientKey(ingredient)} onMouseDown={event => event.preventDefault()} onClick={() => { setName(ingredient); setSuggestionsOpen(false); }}>{ingredient}</button>)}</div>}
+    </div><button className="btn" onClick={add}>+ Hinzufügen</button></div>
     <div className="space" /><div className="card shopping-items-card">{groupedItems.map(group => <section className="shopping-category-group" key={group.id}>
       <h2 className="shopping-category-heading">{group.label}</h2><ul className="list shopping-items-list">{group.items.map(item => <li key={item.id} className="shopping-item">
       {editingId === item.id ? <>
@@ -295,7 +315,7 @@ export default function Shopping() {
         <div className="shopping-item-main"><label className={`shopping-item-label${item.checked ? " is-checked" : ""}`}><input type="checkbox" checked={item.checked} onChange={() => toggle(item)} /><span>{[item.amount, item.unit, item.name].filter(Boolean).join(" ")}</span></label>
           <div className="shopping-item-meta"><select className="shopping-category-select" value={categoryFor(item.name)} onChange={event => void setIngredientCategory(item.name, event.target.value as ShoppingCategory)} aria-label={`Kategorie für ${item.name}`} title="Zutatengruppe ändern">
             {shoppingCategories.map(category => <option key={category.id} value={category.id}>{category.label}{category.id === "other" ? " (keine Zuordnung)" : ""}</option>)}
-          </select>{favoriteNames.has(normalize(item.name)) && <span className="favorite-on-shopping shopping-favorite-mark">★ Lieblingszutat</span>}</div>
+          </select>{categoryOverrides[ingredientKey(item.name)] && <span className="shopping-personal-category-mark">Persönlich</span>}{favoriteNames.has(normalize(item.name)) && <span className="favorite-on-shopping shopping-favorite-mark">★ Lieblingszutat</span>}</div>
         </div>
         <div className="shopping-item-tools">
           <button className={`icon-button shopping-favorite-button${favoriteNames.has(normalize(item.name)) ? " is-active" : ""}`} onClick={() => void toggleFavorite(item)} disabled={favoriteBusyId === item.id} aria-label={favoriteNames.has(normalize(item.name)) ? `${item.name} aus Lieblingszutaten entfernen` : `${item.name} ohne Menge zu Lieblingszutaten hinzufügen`} title={favoriteNames.has(normalize(item.name)) ? "Aus Lieblingszutaten entfernen" : "Ohne Menge zu Lieblingszutaten hinzufügen"}><MiniIcon name="favorite" /></button>

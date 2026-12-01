@@ -8,6 +8,7 @@ const sections = [
   { href: "/admin/recipes", icon: "◉", label: "Rezepte", description: "Rezepte, Zutaten und Zubereitung bearbeiten.", action: "Rezepte öffnen" },
   { href: "/admin/recipe-types", icon: "◈", label: "Rezeptarten", description: "Pasta, Salate und weitere Arten pflegen.", action: "Rezeptarten öffnen" },
   { href: "/admin/recipe-origins", icon: "◎", label: "Rezept-Herkünfte", description: "Küchen und Herkünfte der Rezepte pflegen.", action: "Herkünfte öffnen" },
+  { href: "/admin/ingredients", icon: "✳", label: "Einkaufszutaten", description: "Grundset und Standardkategorien der Zutaten pflegen.", action: "Zutaten öffnen" },
 ];
 
 export default function AdminDashboard({ adminEmail }: { adminEmail: string }) {
