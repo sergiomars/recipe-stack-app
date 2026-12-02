@@ -100,18 +100,18 @@ export default function Stack() {
   }
 
   return <AuthGate><main className="container">
-    <h1>Deine Menüs</h1><p className="muted">Rezepte mit der Personenzahl, für die du sie planst. Die Rezeptvorlage bleibt immer auf 4 Personen ausgelegt.</p>
+    <h1>Deine Menüs</h1><p className="muted">Passe die Personenzahl pro Menü an. Die Rezeptvorlage bleibt auf 4 Personen ausgelegt.</p>
     <div className="row"><button className="btn" onClick={addStackToShopping} disabled={busy || !items.length}>{busy ? "Wird hinzugefügt…" : "Alle Zutaten zum Einkauf hinzufügen"}</button><Link className="btn secondary" href="/shopping">Einkaufsliste öffnen</Link></div>
     <div className="space" /><div className="grid">{items.map((item, index) => {
       const plans = mealPlans.filter(plan => plan.recipe_id === item.recipe.id);
       const categories = item.recipe.categories.flatMap(link => relationArray(link.category));
       const ingredients = [...item.recipe.ingredients].sort((a, b) => compareAlphabetically(a.name, b.name));
       return <article className="card menu-recipe-card" key={item.id}>
-        <span className="badge">#{index + 1}</span>
-        <h3><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
-        {!!categories.length && <p className="muted">{categories.map(category => `${category.kind === "type" ? "Art" : "Herkunft"}: ${category.name}`).join(" · ")}</p>}
-        <div className="menu-servings-control"><strong>{item.servings} {item.servings === 1 ? "Person" : "Personen"}</strong><span className="muted">Mengen angepasst</span><div className="row"><button className="icon-button" onClick={() => void adjustServings(item, -1)} disabled={updatingId === item.id || item.servings <= 1} aria-label="Personenzahl verringern" title="Personenzahl verringern">−</button><button className="icon-button" onClick={() => void adjustServings(item, 1)} disabled={updatingId === item.id || item.servings >= 99} aria-label="Personenzahl erhöhen" title="Personenzahl erhöhen">+</button></div></div>
-        {ingredients.length > 0 && <details className="menu-scaled-ingredients"><summary>Zutaten für {item.servings} {item.servings === 1 ? "Person" : "Personen"}</summary><ul>{ingredients.map((ingredient, ingredientIndex) => <li key={`${ingredient.recipe_id}-${ingredientIndex}`}>{ingredientAmount(ingredient, item.servings)}</li>)}</ul></details>}
+        <div className="menu-recipe-header"><span className="badge">#{index + 1}</span><div className="menu-recipe-heading-copy"><h3><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
+          {!!categories.length && <div className="menu-recipe-tags">{categories.map((category, categoryIndex) => <span className="menu-recipe-tag" key={`${category.kind}-${categoryIndex}`}><small>{category.kind === "type" ? "Art" : "Herkunft"}</small>{category.name}</span>)}</div>}
+        </div></div>
+        <div className="menu-servings-control"><div className="menu-servings-copy"><span>Personen</span><strong>{item.servings}</strong></div><div className="row"><button className="icon-button" onClick={() => void adjustServings(item, -1)} disabled={updatingId === item.id || item.servings <= 1} aria-label="Personenzahl verringern" title="Personenzahl verringern">−</button><button className="icon-button" onClick={() => void adjustServings(item, 1)} disabled={updatingId === item.id || item.servings >= 99} aria-label="Personenzahl erhöhen" title="Personenzahl erhöhen">+</button></div></div>
+        {ingredients.length > 0 && <details className="menu-scaled-ingredients"><summary><strong>Zutaten</strong><span>{ingredients.length} · für {item.servings} {item.servings === 1 ? "Person" : "Personen"}</span></summary><ul>{ingredients.map((ingredient, ingredientIndex) => <li key={`${ingredient.recipe_id}-${ingredientIndex}`}>{ingredientAmount(ingredient, item.servings)}</li>)}</ul></details>}
         {plans.length > 0 && <div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan => <span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}
         <div className="stack-actions"><AddToShopping recipeId={item.recipe.id} servings={item.servings} /><button className="btn secondary" onClick={() => void remove(item.id)}>Aus Menüs entfernen</button></div>
       </article>;

@@ -342,16 +342,27 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-card-actions .btn { min-height: 34px; padding: 7px 11px; border-radius: 10px; font-size: 13px; }
 .stack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stack-actions .btn { min-height: 36px; padding: 8px 11px; font-size: 12px; }
-  .menu-scaled-ingredients ul { grid-template-columns: 1fr; }
-.stack-calendar-plans { display: grid; gap: 7px; margin: 14px 0 2px; padding: 11px; border: 1px solid #cbe9e1; border-radius: 12px; background: #f3fbf9; }
+.menu-recipe-card { display: flex; flex-direction: column; gap: 11px; }
+.menu-recipe-header { display: flex; align-items: flex-start; gap: 9px; }
+.menu-recipe-header > .badge { flex: 0 0 auto; margin: 1px 0 0; }
+.menu-recipe-heading-copy { min-width: 0; }
+.menu-recipe-heading-copy h3 { margin: 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.menu-recipe-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.menu-recipe-tag { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 7px; border: 1px solid #e0efec; border-radius: 7px; background: #fbfefd; color: var(--teal-900); font-size: 10px; font-weight: 650; }
+.menu-recipe-tag small { color: var(--ink-soft); font-size: 9px; font-weight: 600; }
+.stack-calendar-plans { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid #e0efec; border-radius: 10px; background: #fbfefd; }
 .recipe-serving-note { margin: -5px 0 8px; font-size: 12px; }
-.menu-servings-control { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; margin: 12px 0 4px; padding: 9px 11px; border: 1px solid #d4ebe5; border-radius: 12px; background: #f5fbf9; }
-.menu-servings-control > strong { color: var(--teal-950); font-size: 14px; }
-.menu-servings-control > .muted { font-size: 11px; }
-.menu-servings-control > .row { gap: 5px; margin-left: auto; }
-.menu-scaled-ingredients { margin-top: 9px; }
-.menu-scaled-ingredients summary { color: var(--teal-800); font-size: 12px; font-weight: 750; cursor: pointer; }
+.menu-servings-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 10px; border: 1px solid #d4ebe5; border-radius: 11px; background: #f5fbf9; }
+.menu-servings-copy { display: flex; align-items: baseline; gap: 8px; }
+.menu-servings-copy > span { color: var(--ink-soft); font-size: 12px; }
+.menu-servings-copy > strong { color: var(--teal-950); font-size: 18px; font-variant-numeric: tabular-nums; }
+.menu-servings-control > .row { gap: 5px; }
+.menu-scaled-ingredients { padding: 9px 2px; border-top: 1px solid #edf4f2; border-bottom: 1px solid #edf4f2; }
+.menu-scaled-ingredients summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--teal-800); cursor: pointer; list-style-position: inside; }
+.menu-scaled-ingredients summary strong { font-size: 12px; }
+.menu-scaled-ingredients summary span { color: var(--ink-soft); font-size: 10px; }
 .menu-scaled-ingredients ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 9px 0 4px; padding-left: 18px; color: var(--ink-soft); font-size: 11px; }
+.menu-recipe-card .stack-actions { margin-top: auto; padding-top: 2px; }
 .stack-calendar-plans > span { color: var(--teal-800); font-size: 10px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
 .stack-calendar-plans > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .stack-calendar-plan { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid #d6eee8; border-radius: 999px; background: white; color: var(--teal-950); font-size: 11px; font-weight: 650; }
@@ -532,6 +543,7 @@ h1, h2, h3 { line-height: 1.2; }
   .shopping-items-list li.shopping-item { align-items: center; }
   .shopping-item-main { flex-basis: 100%; }
   .shopping-item-label { flex-basis: 100%; }
+  .menu-scaled-ingredients ul { grid-template-columns: 1fr; }
   .shopping-edit-fields { flex-basis: 100%; grid-template-columns: 1fr 1fr; }
   .shopping-edit-fields input:first-child { grid-column: 1 / -1; }
   .confirm-dialog { padding: 21px; border-radius: 19px; }
