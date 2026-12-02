@@ -476,10 +476,12 @@ h1, h2, h3 { line-height: 1.2; }
   .calendar-event-form > input, .calendar-event-form label:nth-of-type(1) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  .nav { gap: 10px; padding: 9px 13px; }
+  .nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 38px 36px; gap: 6px 10px; padding: 8px 12px; }
+  .brand { grid-column: 1; grid-row: 1; }
   .brand img { width: 151px; height: 38px; }
-  .navlinks { gap: 2px; }
-  .navlinks > a, .nav-auth { padding: 8px 9px; font-size: 12px; }
+  .navlinks { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; min-width: 0; }
+  .navlinks > a, .nav-auth { padding: 8px 6px; font-size: 11px; white-space: nowrap; }
+  .account-menu { position: absolute; top: 8px; right: 12px; }
   .login-link { padding: 7px 9px; font-size: 12px; }
   .login-link svg { width: 17px; height: 17px; }
   .account-avatar { width: 36px; height: 36px; font-size: 11px; }
