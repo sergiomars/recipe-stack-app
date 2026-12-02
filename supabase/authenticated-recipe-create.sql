@@ -1,9 +1,10 @@
--- Keep recipes publicly readable, but require authentication to create recipes
--- and their ingredient/step rows from the app.
+-- Keep the public recipe catalog readable, while new user recipes start private.
 alter table public.recipes
   add column if not exists created_by uuid references auth.users(id) on delete set null;
 alter table public.recipes
   add column if not exists created_by_name text;
+alter table public.recipes
+  add column if not exists is_published boolean not null default false;
 alter table public.recipes
   alter column created_by set default auth.uid();
 
@@ -48,8 +49,9 @@ for each row execute function public.set_recipe_creator_name();
 
 drop policy if exists "public insert recipes" on public.recipes;
 drop policy if exists "authenticated insert recipes" on public.recipes;
-create policy "authenticated insert recipes" on public.recipes
-  for insert to authenticated with check (created_by = (select auth.uid()));
+drop policy if exists "authenticated insert private recipes" on public.recipes;
+create policy "authenticated insert private recipes" on public.recipes
+  for insert to authenticated with check (created_by = (select auth.uid()) and not is_published);
 
 drop policy if exists "public insert ingredients" on public.recipe_ingredients;
 drop policy if exists "authenticated insert ingredients" on public.recipe_ingredients;

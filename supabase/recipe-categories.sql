@@ -25,11 +25,22 @@ drop policy if exists "public read recipe categories" on public.recipe_categorie
 create policy "public read recipe categories" on public.recipe_categories
   for select to anon, authenticated using (true);
 drop policy if exists "public read recipe category links" on public.recipe_category_links;
-create policy "public read recipe category links" on public.recipe_category_links
-  for select to anon, authenticated using (true);
+drop policy if exists "read visible recipe category links" on public.recipe_category_links;
+create policy "read visible recipe category links" on public.recipe_category_links
+  for select to anon, authenticated using (exists (
+    select 1 from public.recipes
+    where recipes.id = recipe_category_links.recipe_id
+      and (recipes.is_published or recipes.created_by = (select auth.uid()))
+  ));
 drop policy if exists "public add recipe category links" on public.recipe_category_links;
-create policy "public add recipe category links" on public.recipe_category_links
-  for insert to anon, authenticated with check (true);
+drop policy if exists "authenticated add recipe category links" on public.recipe_category_links;
+create policy "authenticated add recipe category links" on public.recipe_category_links
+  for insert to authenticated with check (exists (
+    select 1 from public.recipes
+    where recipes.id = recipe_category_links.recipe_id
+      and recipes.created_by = (select auth.uid())
+      and not recipes.is_published
+  ));
 
 -- Migrate the existing free-text category values into the shared catalog.
 insert into public.recipe_categories (name)

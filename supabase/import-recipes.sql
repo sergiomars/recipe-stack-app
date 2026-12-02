@@ -71,14 +71,14 @@ begin
       continue;
     end if;
 
-    insert into public.recipes (title, description, category)
-    values (item->>'title', item->>'description', null)
+    insert into public.recipes (title, description, category, is_published)
+    values (item->>'title', item->>'description', null, true)
     returning id into recipe_id;
 
-    insert into public.recipe_categories (name)
-    values (item->>'category')
-    on conflict (name) do nothing;
-    select id into category_id from public.recipe_categories where name = item->>'category';
+    insert into public.recipe_categories (name, kind)
+    values (item->>'category', 'origin')
+    on conflict do nothing;
+    select id into category_id from public.recipe_categories where name = item->>'category' and kind = 'origin';
     insert into public.recipe_category_links (recipe_id, category_id)
     values (recipe_id, category_id);
 

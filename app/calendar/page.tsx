@@ -82,7 +82,7 @@ export default function CalendarPage() {
   const loadWeek = useCallback(async () => {
     if (!userId) return;
     const [{ data: mealRows, error: mealError }, { data: eventRows, error: eventError }, { data: stackRows, error: stackError }] = await Promise.all([
-      supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes(title)").gte("plan_date", weekStartKey).lt("plan_date", weekEndKey),
+      supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)").gte("plan_date", weekStartKey).lt("plan_date", weekEndKey),
       supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").gte("starts_at", rangeStart.toISOString()).lt("starts_at", rangeEnd.toISOString()).order("starts_at"),
       supabase.from("recipe_stack").select("recipe_id"),
     ]);
@@ -103,7 +103,7 @@ export default function CalendarPage() {
     const fromNow = new Date();
     const [{ data: eventRows, error: eventError }, { data: mealRows, error: mealError }] = await Promise.all([
       supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").gte("starts_at", fromNow.toISOString()).order("starts_at").limit(50),
-      supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes(title)").gte("plan_date", dateKey(new Date())).order("plan_date").limit(50),
+      supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)").gte("plan_date", dateKey(new Date())).order("plan_date").limit(50),
     ]);
     const error = eventError ?? mealError;
     if (error) { showToast(`Nächste Termine konnten nicht geladen werden: ${error.message}`, "error"); return; }

@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/ConfirmDialogProvider";
 
 type Category = { id: string; name: string; kind: "type" | "origin" };
 type Recipe = {
-  id: string; title: string; description: string | null; created_by: string | null; created_by_name: string | null;
+  id: string; title: string; description: string | null; created_by: string | null; created_by_name: string | null; is_published: boolean;
   categories: { category: Category | Category[] | null }[];
   ingredients: { id: number; name: string; amount: string | null; unit: string | null }[];
   steps: { id: number; step_number: number; description: string }[];
@@ -77,7 +77,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
 
   return <main className="container admin-page">
     <AdminSectionHeader adminEmail={adminEmail} title="Rezepte verwalten" description="Rezeptdetails, Zutaten, Zubereitung, Rezeptarten und Herkünfte bearbeiten." />
-    {editing && <section className="card admin-edit-card"><div className="admin-section-title"><div><span className="eyebrow">BEARBEITEN</span><h2>{editing.title}</h2><p className="muted">Änderungen werden direkt für alle Benutzer übernommen.</p></div></div>
+    {editing && <section className="card admin-edit-card"><div className="admin-section-title"><div><span className="eyebrow">BEARBEITEN</span><h2>{editing.title}</h2><p className="muted">Änderungen werden gespeichert; die Sichtbarkeit steuerst du über Rezeptfreigaben.</p></div></div>
       <form key={editing.id} className="form admin-recipe-form" onSubmit={saveRecipe}>
         <label htmlFor="title">Titel</label><input id="title" name="title" required defaultValue={editing.title}/>
         <label>Rezeptarten (Mehrfachauswahl)</label><div className="category-options">{categories.filter(category=>category.kind==="type").map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={selectedTypeIds.includes(category.id)} onChange={event=>setSelectedTypeIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
@@ -94,11 +94,11 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
         const classifications = recipe.categories.flatMap(link => relationArray(link.category));
         const names = [classifications.find(category=>category.kind==="type")?.name, classifications.find(category=>category.kind==="origin")?.name].filter(Boolean);
         return <li key={recipe.id}>
-          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || (recipe.created_by ? "Name nicht hinterlegt" : "Import / System")}</small><small className="muted">{names.join(" · ") || "Ohne Rezeptart oder Herkunft"}</small></div>
+          <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || (recipe.created_by ? "Name nicht hinterlegt" : "Import / System")}</small><small className="muted">{names.join(" · ") || "Ohne Rezeptart oder Herkunft"}</small>{recipe.created_by && <span className={`recipe-publication-status${recipe.is_published ? " is-published" : ""}`}>{recipe.is_published ? "Öffentlich" : "Privat"}</span>}</div>
           <div className="row"><button className="btn secondary" disabled={busy} onClick={() => startEditing(recipe)}>Bearbeiten</button><button className="btn danger" disabled={busy} onClick={() => deleteRecipe(recipe)}>Löschen</button></div>
         </li>;
       })}</ul> : <div className="admin-empty"><strong>Keine Rezepte gefunden</strong><span>Die Rezeptbibliothek ist momentan leer.</span></div>}
     </section>
-    <div className="admin-related-link"><span>Rezeptarten und Herkünfte pflegen?</span><Link href="/admin/recipe-types">Rezeptarten →</Link><Link href="/admin/recipe-origins">Rezept-Herkünfte →</Link></div>
+    <div className="admin-related-link"><span>Rezeptfreigaben und Kategorien pflegen?</span><Link href="/admin/recipe-publications">Rezeptfreigaben →</Link><Link href="/admin/recipe-types">Rezeptarten →</Link><Link href="/admin/recipe-origins">Rezept-Herkünfte →</Link></div>
   </main>;
 }

@@ -12,7 +12,7 @@ function RecipeCard({ recipe, favorite, canFavorite, isOwner }: { recipe: any; f
   const creatorLabel = recipe.created_by ? isOwner ? "Von dir erstellt" : recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
   return <article className="card recipe-card">
     <div className="recipe-card-top">
-      <div>{creatorLabel && <span className="badge recipe-author-badge">{creatorLabel}</span>}{recipe.categories?.flatMap((link: any) => relationArray(link.category)).sort((a: any, b: any) => a.kind.localeCompare(b.kind)).map((item: any) => <span className="badge" key={`${recipe.id}-${item.id}`}>{item.kind === "type" ? "Art: " : "Herkunft: "}{item.name}</span>)}</div>
+      <div>{creatorLabel && <span className="badge recipe-author-badge">{creatorLabel}</span>}{isOwner && <span className={`badge recipe-visibility-badge${recipe.is_published ? " is-public" : ""}`}>{recipe.is_published ? "Öffentlich" : "Nur für dich"}</span>}{recipe.categories?.flatMap((link: any) => relationArray(link.category)).sort((a: any, b: any) => a.kind.localeCompare(b.kind)).map((item: any) => <span className="badge" key={`${recipe.id}-${item.id}`}>{item.kind === "type" ? "Art: " : "Herkunft: "}{item.name}</span>)}</div>
       {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
     </div>
     <Link href={`/recipes/${recipe.id}`} className="recipe-card-link">
@@ -28,7 +28,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const supabase = await createSupabaseServerClient();
   const [{ data: recipes, error }, { data: { user } }, { data: categories }] = await Promise.all([
     supabase.from("recipes")
-      .select("id,title,description,created_by,created_by_name,categories:recipe_category_links(category:recipe_categories(id,name,kind))")
+      .select("id,title,description,created_by,created_by_name,is_published,categories:recipe_category_links(category:recipe_categories(id,name,kind))")
       .order("created_at", { ascending: false }),
     supabase.auth.getUser(),
     supabase.from("recipe_categories").select("id,name,kind").order("name"),

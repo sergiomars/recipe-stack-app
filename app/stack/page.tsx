@@ -38,7 +38,7 @@ export default function Stack() {
 
   async function load() {
     const { data, error } = await supabase.from("recipe_stack")
-      .select("id,position,servings,recipe:recipes(id,title,categories:recipe_category_links(category:recipe_categories(name,kind)))")
+      .select("id,position,servings,recipe:recipes!inner(id,title,categories:recipe_category_links(category:recipe_categories(name,kind)))")
       .order("position");
     if (error) { showToast(`Menüs konnten nicht geladen werden: ${error.message}`, "error"); return; }
     const rows = (data ?? []) as unknown as StackRow[];

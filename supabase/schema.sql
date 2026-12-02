@@ -3,6 +3,9 @@ create table if not exists recipes (
   title text not null,
   description text,
   category text,
+  created_by uuid references auth.users(id) on delete set null,
+  created_by_name text,
+  is_published boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -45,13 +48,29 @@ alter table recipe_steps enable row level security;
 alter table shopping_items enable row level security;
 alter table recipe_stack enable row level security;
 
--- Prototype policies: public access so the first deployment works without auth.
--- Add auth/user_id columns + per-user RLS before using this for private data.
-create policy "public read recipes" on recipes for select using (true);
-create policy "public insert recipes" on recipes for insert with check (true);
-create policy "public read ingredients" on recipe_ingredients for select using (true);
-create policy "public insert ingredients" on recipe_ingredients for insert with check (true);
-create policy "public read steps" on recipe_steps for select using (true);
-create policy "public insert steps" on recipe_steps for insert with check (true);
+create policy "read own and published recipes" on recipes
+  for select to anon, authenticated using (is_published or created_by = (select auth.uid()));
+create policy "authenticated insert private recipes" on recipes
+  for insert to authenticated with check (created_by = (select auth.uid()) and not is_published);
+create policy "read visible recipe ingredients" on recipe_ingredients
+  for select to anon, authenticated using (exists (
+    select 1 from recipes where recipes.id = recipe_ingredients.recipe_id
+      and (recipes.is_published or recipes.created_by = (select auth.uid()))
+  ));
+create policy "authenticated insert ingredients" on recipe_ingredients
+  for insert to authenticated with check (exists (
+    select 1 from recipes where recipes.id = recipe_ingredients.recipe_id
+      and recipes.created_by = (select auth.uid()) and not recipes.is_published
+  ));
+create policy "read visible recipe steps" on recipe_steps
+  for select to anon, authenticated using (exists (
+    select 1 from recipes where recipes.id = recipe_steps.recipe_id
+      and (recipes.is_published or recipes.created_by = (select auth.uid()))
+  ));
+create policy "authenticated insert steps" on recipe_steps
+  for insert to authenticated with check (exists (
+    select 1 from recipes where recipes.id = recipe_steps.recipe_id
+      and recipes.created_by = (select auth.uid()) and not recipes.is_published
+  ));
 create policy "public all shopping" on shopping_items for all using (true) with check (true);
 create policy "public all stack" on recipe_stack for all using (true) with check (true);

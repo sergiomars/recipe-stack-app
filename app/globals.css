@@ -394,6 +394,8 @@ label { display: block; margin: 12px 0 6px; color: var(--teal-950); font-weight:
 .list { list-style: none; padding: 0; margin: 0; }
 .list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e5f1ee; }
 .badge { display: inline-block; margin: 0 5px 5px 0; padding: 5px 9px; border: 1px solid #ccece5; border-radius: 999px; background: var(--teal-100); color: var(--teal-900); font-size: 11px; font-weight: 750; }
+.recipe-visibility-badge { border-color: #e6e9e8; background: #f3f5f4; color: #687772; }
+.recipe-visibility-badge.is-public { border-color: #c8eadb; background: #e8f7ef; color: #087052; }
 .admin-page { max-width: 1040px; }
 .admin-header { display: flex; justify-content: space-between; align-items: center; gap: 22px; margin-bottom: 26px; }
 .admin-header h1 { margin: 8px 0 5px; color: var(--teal-950); font-size: clamp(30px, 4vw, 42px); letter-spacing: -.045em; }
@@ -417,6 +419,10 @@ label { display: block; margin: 12px 0 6px; color: var(--teal-950); font-weight:
 .admin-users-card > p { margin: 10px 0 14px; font-size: 13px; }
 .admin-user-list li, .admin-recipe-list li, .admin-category-list li { padding: 15px 0; }
 .admin-user-list li:first-child, .admin-recipe-list li:first-child, .admin-category-list li:first-child { border-top: 1px solid #e5f1ee; }
+.admin-recipe-publication-list li { padding: 15px 0; }
+.admin-recipe-publication-list li:first-child { border-top: 1px solid #e5f1ee; }
+.recipe-publication-status { display: inline-block; width: fit-content; margin-top: 7px; padding: 4px 8px; border-radius: 999px; background: #f1f4f3; color: #627772; font-size: 10px; font-weight: 750; }
+.recipe-publication-status.is-published { background: #e4f6ef; color: #087052; }
 .admin-user-list small { display: inline-block; margin-top: 5px; }
 .admin-subpage-header { align-items: flex-start; }
 .admin-back-link { display: block; width: fit-content; margin-bottom: 13px; color: var(--teal-800); font-size: 13px; font-weight: 750; }
@@ -511,6 +517,8 @@ h1, h2, h3 { line-height: 1.2; }
   .admin-shopping-ingredient-create, .admin-shopping-ingredient-list li { grid-template-columns: 1fr; }
   .admin-shopping-ingredient-list li > .row { justify-content: flex-start; }
   .admin-user-list li, .admin-recipe-list li, .admin-category-list li { flex-direction: column; align-items: stretch; }
+  .admin-recipe-publication-list li { align-items: flex-start; flex-direction: column; }
+  .admin-recipe-publication-list li > .row { justify-content: flex-start; }
   .admin-user-list li > .row, .admin-recipe-list li > .row { justify-content: flex-start; }
   .admin-related-link { flex-wrap: wrap; }
   .custom-list-create-card { grid-template-columns: 1fr; gap: 15px; }
