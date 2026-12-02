@@ -342,7 +342,16 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-card-actions .btn { min-height: 34px; padding: 7px 11px; border-radius: 10px; font-size: 13px; }
 .stack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stack-actions .btn { min-height: 36px; padding: 8px 11px; font-size: 12px; }
+  .menu-scaled-ingredients ul { grid-template-columns: 1fr; }
 .stack-calendar-plans { display: grid; gap: 7px; margin: 14px 0 2px; padding: 11px; border: 1px solid #cbe9e1; border-radius: 12px; background: #f3fbf9; }
+.recipe-serving-note { margin: -5px 0 8px; font-size: 12px; }
+.menu-servings-control { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; margin: 12px 0 4px; padding: 9px 11px; border: 1px solid #d4ebe5; border-radius: 12px; background: #f5fbf9; }
+.menu-servings-control > strong { color: var(--teal-950); font-size: 14px; }
+.menu-servings-control > .muted { font-size: 11px; }
+.menu-servings-control > .row { gap: 5px; margin-left: auto; }
+.menu-scaled-ingredients { margin-top: 9px; }
+.menu-scaled-ingredients summary { color: var(--teal-800); font-size: 12px; font-weight: 750; cursor: pointer; }
+.menu-scaled-ingredients ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 9px 0 4px; padding-left: 18px; color: var(--ink-soft); font-size: 11px; }
 .stack-calendar-plans > span { color: var(--teal-800); font-size: 10px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
 .stack-calendar-plans > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .stack-calendar-plan { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid #d6eee8; border-radius: 999px; background: white; color: var(--teal-950); font-size: 11px; font-weight: 650; }

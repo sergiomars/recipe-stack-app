@@ -29,7 +29,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user && <FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)} />}{isOwner && <Link className="btn secondary" href={`/recipes/${id}/edit`}>Bearbeiten</Link>}{user && <HideRecipeButton recipeId={id} initiallyHidden={Boolean(hiddenRecipe)} />}</div>
     <div className="space"/>
     <div className="grid">
-      <section className="card"><h2>Zutaten</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
+      <section className="card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
       <section className="card"><h2>Zubereitung</h2><ol>{(steps??[]).map(s=><li key={s.id} style={{marginBottom:12}}>{s.description}</li>)}</ol></section>
     </div>
   </main>;
