@@ -73,6 +73,7 @@ export default function Shopping() {
   const [favoriteBusyId, setFavoriteBusyId] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [deletingChecked, setDeletingChecked] = useState(false);
   const supabase = useMemo(() => createClient(), []);
   const syncing = useRef(false);
 
@@ -233,6 +234,22 @@ export default function Shopping() {
     setClearing(false);
   }
 
+  async function clearChecked() {
+    if (deletingChecked) return;
+    const checkedItems = items.filter(item => item.checked);
+    if (!checkedItems.length) return;
+    setDeletingChecked(true);
+    const ids = checkedItems.map(item => item.id);
+    const { error } = await supabase.from("shopping_items").delete().in("id", ids);
+    if (error) showToast(`Erledigte Einträge konnten nicht gelöscht werden: ${error.message}`, "error");
+    else {
+      if (userId) ids.forEach(id => removeFromQueue(userId, id));
+      setItems(current => current.filter(item => !ids.includes(item.id)));
+      showToast("Alle erledigten Einträge gelöscht.", "info");
+    }
+    setDeletingChecked(false);
+  }
+
   function categoryFor(name: string): ShoppingCategory {
     const key = ingredientKey(name);
     return categoryOverrides[key] ?? defaultIngredientCategories[key] ?? "other";
@@ -290,7 +307,7 @@ export default function Shopping() {
 
   const groupedItems = shoppingCategories.map(category => ({
     ...category,
-    items: items.filter(item => categoryFor(item.name) === category.id).sort((a, b) => compareAlphabetically(a.name, b.name)),
+    items: items.filter(item => categoryFor(item.name) === category.id).sort((a, b) => Number(a.checked) - Number(b.checked) || compareAlphabetically(a.name, b.name)),
   })).filter(group => group.items.length > 0);
   const allIngredientSuggestions = [...new Map([...defaultIngredientOptions, ...favoriteIngredientOptions].map(ingredient => [ingredientKey(ingredient), ingredient.trim()])).values()];
   const matchingSuggestions = name.trim()
@@ -302,7 +319,7 @@ export default function Shopping() {
     : [];
 
   return <AuthGate><main className="container">
-    <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
+    <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearChecked} disabled={!items.some(item => item.checked) || deletingChecked}>{deletingChecked ? "Wird gelöscht…" : "Alle erledigten löschen"}</button><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
     <div className="row shopping-add-row"><div className="shopping-add-input-wrapper"><input role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && matchingSuggestions.length > 0} aria-controls="shopping-ingredient-suggestions" value={name} onFocus={() => setSuggestionsOpen(true)} onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)} onChange={event => { setName(event.target.value); setSuggestionsOpen(true); }} placeholder="Manuell hinzufügen…" onKeyDown={event => { if (event.key === "Escape") setSuggestionsOpen(false); if (event.key === "Enter") { event.preventDefault(); setSuggestionsOpen(false); void add(); } }} />
       {suggestionsOpen && matchingSuggestions.length > 0 && <div className="shopping-ingredient-suggestions" id="shopping-ingredient-suggestions" role="listbox" aria-label="Passende Zutaten">{matchingSuggestions.map(ingredient => <button type="button" role="option" aria-selected="false" key={ingredientKey(ingredient)} onMouseDown={event => event.preventDefault()} onClick={() => { setName(ingredient); setSuggestionsOpen(false); }}>{ingredient}</button>)}</div>}
     </div><button className="btn" onClick={add}>+ Hinzufügen</button></div>
