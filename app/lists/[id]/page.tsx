@@ -76,11 +76,11 @@ export default function CustomListDetailPage() {
     {listName && <>
       <form className="custom-list-item-form" onSubmit={addItem}><input aria-label="Neuer Eintrag" maxLength={200} required placeholder="Eintrag hinzufügen …" value={name} onChange={event => setName(event.target.value)} /><button className="btn" disabled={busy}>{busy ? "Wird hinzugefügt…" : "+ Hinzufügen"}</button></form>
       <section className="card custom-list-items-card">
-        <div className="row" style={{ justifyContent: "flex-end", marginBottom: 12 }}><button className="btn secondary" onClick={deleteCheckedItems} disabled={!items.some(item => item.checked) || deletingChecked}>{deletingChecked ? "Wird gelöscht…" : "Alle erledigten löschen"}</button></div>
         {items.length ? <ul className="list custom-list-items">{items.map(item => <li key={item.id}>
           <label className={`custom-list-item-label${item.checked ? " is-checked" : ""}`}><input type="checkbox" checked={item.checked} onChange={() => toggleItem(item)} /><span>{item.name}</span></label>
           <button className="custom-list-delete" onClick={() => deleteItem(item.id)} aria-label={`${item.name} löschen`} title="Eintrag löschen">×</button>
         </li>)}</ul> : <div className="admin-empty"><strong>Die Liste ist noch leer</strong><span>Füge oben den ersten Eintrag hinzu.</span></div>}
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}><button className="btn secondary" onClick={deleteCheckedItems} disabled={!items.some(item => item.checked) || deletingChecked}>{deletingChecked ? "Wird gelöscht…" : "Alle erledigten löschen"}</button></div>
       </section>
     </>}
   </main></AuthGate>;
