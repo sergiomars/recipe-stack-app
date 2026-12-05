@@ -77,7 +77,7 @@ export default function FavoriteIngredientsPage() {
         const isInShopping = shoppingNames.has(normalize(ingredient.name));
         return <li key={ingredient.id}>
           <div className="favorite-ingredient-name"><span className="favorite-ingredient-star" aria-hidden="true">★</span><strong>{ingredient.name}</strong>{isInShopping && <span className="favorite-on-shopping">Auf der Einkaufsliste</span>}</div>
-          <div className="row"><button className="btn secondary" disabled={busy !== null || isInShopping} onClick={() => addToShopping(ingredient)}>{busy === ingredient.id ? "Wird hinzugefügt…" : isInShopping ? "Schon im Einkauf" : "+ Zum Einkauf"}</button><button className="btn danger" disabled={busy !== null} onClick={() => removeFavorite(ingredient)} aria-label={`${ingredient.name} aus Lieblingszutaten entfernen`}>Entfernen</button></div>
+          <div className="row favorite-ingredient-actions"><button className="btn" disabled={busy !== null || isInShopping} onClick={() => addToShopping(ingredient)}>{busy === ingredient.id ? "Wird hinzugefügt…" : isInShopping ? "Schon im Einkauf" : "+ Einkauf"}</button><button className="icon-button favorite-ingredient-remove" disabled={busy !== null} onClick={() => removeFavorite(ingredient)} aria-label={`${ingredient.name} aus Lieblingszutaten entfernen`} title="Lieblingszutat entfernen">×</button></div>
         </li>;
       })}</ul></div> : <div className="admin-empty"><strong>Noch keine Lieblingszutaten</strong><span>Speichere oben eine Zutat, die du oft einkaufst.</span></div>}
     </section>

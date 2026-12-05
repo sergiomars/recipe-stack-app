@@ -162,6 +162,10 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .favorite-ingredient-name { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; }
 .favorite-ingredient-name strong { overflow-wrap: anywhere; color: var(--teal-950); }
 .favorite-ingredient-star { color: #d4a331; font-size: 16px; }
+.favorite-ingredient-actions { flex-wrap: nowrap; gap: 7px; }
+.favorite-ingredient-actions > .btn { min-height: 38px; padding: 8px 14px; font-weight: 800; }
+.favorite-ingredient-remove { flex-basis: 27px; width: 27px; height: 27px; border: 0; background: transparent; color: #8ba6a1; font-size: 20px; line-height: 1; }
+.favorite-ingredient-remove:hover:not(:disabled) { border: 0; background: #f1f6f5; color: #b34747; }
 .favorite-on-shopping { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #c5e8e0; border-radius: 999px; background: var(--teal-50); color: var(--teal-800); font-size: 10px; font-weight: 750; white-space: nowrap; }
 .shopping-favorite-mark { margin-left: 8px; vertical-align: middle; }
 .favorite-ingredient-list .list li { gap: 14px; }
