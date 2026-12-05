@@ -58,7 +58,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
       const match = line.match(/^(\d+(?:[.,]\d+)?)(?:\s+(\S+))?\s+(.+)$/);
       return match ? { amount: match[1], unit: match[2] ?? "", name: match[3] } : { amount: "", unit: "", name: line };
     });
-    const steps = stepText.split("\n").map(line => line.trim()).filter(Boolean);
+    const steps = stepText.trim() ? [stepText.trim()] : [];
     setBusy(true);
     const response = await fetch(`/api/admin/recipes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: formData.get("title"), description: formData.get("description"), ingredients, steps, categoryIds: [...selectedTypeIds, selectedOriginId].filter(Boolean) }) });
     if (!response.ok) showToast(await getError(response), "error");
@@ -84,7 +84,7 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
         <label htmlFor="admin-recipe-origin">Rezept-Herkunft</label><select id="admin-recipe-origin" value={selectedOriginId} onChange={event=>setSelectedOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <label htmlFor="description">Beschreibung</label><textarea id="description" name="description" defaultValue={editing.description ?? ""}/>
         <label htmlFor="ingredients">Zutaten für 4 Personen <span className="muted">(eine Zutat pro Zeile)</span></label><p className="muted recipe-serving-note">Die gespeicherten Rezeptmengen bleiben immer auf 4 Personen bezogen.</p><textarea id="ingredients" rows={7} value={ingredientText} onChange={event => setIngredientText(event.target.value)}/>
-        <label htmlFor="steps">Zubereitung <span className="muted">(ein Schritt pro Zeile)</span></label><textarea id="steps" rows={7} value={stepText} onChange={event => setStepText(event.target.value)}/>
+        <label htmlFor="steps">Zubereitung</label><p className="muted">Überschriften mit <code>## Abschnitt</code>, Absätze durch Leerzeilen trennen und nummerierte Listen mit <code>1. Schritt</code> schreiben.</p><textarea id="steps" rows={10} value={stepText} onChange={event => setStepText(event.target.value)}/>
         <div className="row"><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Änderungen speichern"}</button><button type="button" className="btn secondary" onClick={() => setEditing(null)}>Abbrechen</button></div>
       </form>
     </section>}

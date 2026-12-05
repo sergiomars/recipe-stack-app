@@ -73,7 +73,7 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
     });
     const response = await fetch(`/api/recipes/${recipeId}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description, ingredients: ingredientRows, steps: steps.split("\n").map(line=>line.trim()).filter(Boolean), categoryIds: [...typeIds, originId].filter(Boolean) }),
+      body: JSON.stringify({ title, description, ingredients: ingredientRows, steps: steps.trim() ? [steps.trim()] : [], categoryIds: [...typeIds, originId].filter(Boolean) }),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -96,7 +96,7 @@ export default function OwnRecipeEditor({ recipeId }: { recipeId: string }) {
           <label htmlFor="own-recipe-origin">Rezept-Herkunft</label><select id="own-recipe-origin" value={originId} onChange={event=>setOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
           <label htmlFor="own-recipe-description">Beschreibung</label><textarea id="own-recipe-description" value={description} onChange={event=>setDescription(event.target.value)} />
           <label htmlFor="own-recipe-ingredients">Zutaten für 4 Personen <span className="muted">(eine pro Zeile)</span></label><p className="muted recipe-serving-note">Die gespeicherten Rezeptmengen bleiben immer auf 4 Personen bezogen.</p><textarea id="own-recipe-ingredients" rows={8} value={ingredients} onChange={event=>setIngredients(event.target.value)} />
-          <label htmlFor="own-recipe-steps">Zubereitung <span className="muted">(ein Schritt pro Zeile)</span></label><textarea id="own-recipe-steps" rows={8} value={steps} onChange={event=>setSteps(event.target.value)} />
+          <label htmlFor="own-recipe-steps">Zubereitung</label><p className="muted">Überschriften mit <code>## Abschnitt</code>, Absätze durch Leerzeilen trennen und nummerierte Listen mit <code>1. Schritt</code> schreiben.</p><textarea id="own-recipe-steps" rows={10} value={steps} onChange={event=>setSteps(event.target.value)} />
           <div className="row"><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Änderungen speichern"}</button><Link className="btn secondary" href={`/recipes/${recipeId}`}>Abbrechen</Link></div>
         </form>
       </section>

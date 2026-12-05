@@ -6,6 +6,7 @@ import FavoriteButton from "@/components/FavoriteButton";
 import { relationArray } from "@/lib/relations";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import HideRecipeButton from "@/components/HideRecipeButton";
+import { isStructuredPreparation, parsePreparation } from "@/lib/recipe-preparation";
 
 export default async function RecipePage({params}:{params:Promise<{id:string}>}) {
   const {id} = await params;
@@ -21,6 +22,8 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
   const {data:steps}=await supabase.from("recipe_steps").select("*").eq("recipe_id",id).order("step_number");
   const categories=(categoryLinks??[]).flatMap(link=>relationArray(link.category));
   const sortedIngredients=[...(ingredients??[])].sort((a,b)=>compareAlphabetically(a.name,b.name));
+  const preparationText=(steps??[]).map(step=>step.description).join("\n");
+  const structuredPreparation=(steps??[]).length===1&&isStructuredPreparation((steps??[])[0].description);
 
   return <main className="container">
     {recipe.created_by&&<><span className="badge recipe-author-badge">{isOwner?"Von dir erstellt":recipe.created_by_name?`Erstellt von ${recipe.created_by_name}`:"Community-Rezept"}</span>{isOwner&&<span className={`badge recipe-visibility-badge${recipe.is_published?" is-public":""}`}>{recipe.is_published?"Öffentlich":"Nur für dich"}</span>}</>}
@@ -30,7 +33,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
     <div className="space"/>
     <div className="grid">
       <section className="card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
-      <section className="card"><h2>Zubereitung</h2><ol>{(steps??[]).map(s=><li key={s.id} style={{marginBottom:12}}>{s.description}</li>)}</ol></section>
+      <section className="card"><h2>Zubereitung</h2>{structuredPreparation ? <div className="recipe-preparation">{parsePreparation(preparationText).map((block,index)=>block.type==="heading" ? <h3 key={index}>{block.text}</h3> : block.type==="list" ? <ol key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ol> : <p key={index}>{block.text}</p>)}</div> : <ol>{(steps??[]).map(s=><li key={s.id} style={{marginBottom:12}}>{s.description}</li>)}</ol>}</section>
     </div>
   </main>;
 }

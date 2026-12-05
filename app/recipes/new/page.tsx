@@ -46,10 +46,10 @@ export default function NewRecipe() {
       const m = line.match(/^\\s*([0-9.,]+)?\\s*(\\S+)?\\s+(.+)$/);
       return { recipe_id: recipe.id, amount: m?.[1] ?? null, unit: m?.[2] ?? null, name: m?.[3] ?? line };
     });
-    const stepRows = steps.split("\n").filter(Boolean).map((description,i) => ({recipe_id:recipe.id, step_number:i+1, description}));
+    const stepRows = steps.trim() ? [{recipe_id:recipe.id, step_number:1, description:steps.trim()}] : [];
     const {error:ingredientError}=await supabase.from("recipe_ingredients").insert(ingredientRows);
     if(ingredientError){showToast(`Rezept erstellt, Zutaten konnten nicht gespeichert werden: ${ingredientError.message}`,"error");setBusy(false);return;}
-    const {error:stepsError}=await supabase.from("recipe_steps").insert(stepRows);
+    const {error:stepsError}=stepRows.length ? await supabase.from("recipe_steps").insert(stepRows) : {error:null};
     if(stepsError){showToast(`Rezept erstellt, Zubereitung konnte nicht gespeichert werden: ${stepsError.message}`,"error");setBusy(false);return;}
     showToast("Rezept erstellt.");
     router.push(`/recipes/${recipe.id}`);
@@ -64,7 +64,7 @@ export default function NewRecipe() {
       <label htmlFor="recipe-origin">Rezept-Herkunft</label><select id="recipe-origin" value={originId} onChange={event=>setOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
       <label>Zutaten für 4 Personen</label><p className="muted recipe-serving-note">Alle Mengen in diesem Rezept beziehen sich auf 4 Personen. Beim Einplanen in deine Menüs kannst du die Personenzahl anpassen.</p><textarea rows={7} value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder={"200 g Pasta\n2 Eier\n50 g Parmesan"} />
       <p className="muted">Eine Zutat pro Zeile, z.B. <code>200 g Pasta</code>.</p>
-      <label>Zubereitung</label><textarea rows={7} value={steps} onChange={e=>setSteps(e.target.value)} placeholder={"Pasta kochen.\nEier und Parmesan verrühren.\nAlles mischen."} />
+      <label>Zubereitung</label><p className="muted">Überschriften mit <code>## Abschnitt</code>, Absätze durch Leerzeilen trennen und nummerierte Listen mit <code>1. Schritt</code> schreiben.</p><textarea rows={10} value={steps} onChange={e=>setSteps(e.target.value)} placeholder={"## Spinatfüllung\n\nZwiebeln andämpfen und Spinat beigeben. Rahm, Eier und Käse verrühren und untermischen.\n\n## Füllen\n\n1. Teig auf ein Blech legen.\n2. Füllung darauf verteilen.\n\n## Backen\n\nCa. 35 Minuten bei 220 °C backen."} />
       <div className="space" />
       <button className="btn" disabled={busy}>{busy ? "Speichere..." : "Rezept speichern"}</button>
     </form>

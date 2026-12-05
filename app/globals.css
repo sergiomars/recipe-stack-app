@@ -166,6 +166,11 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .shopping-favorite-mark { margin-left: 8px; vertical-align: middle; }
 .favorite-ingredient-list .list li { gap: 14px; }
 .shopping-items-card { padding: 14px 22px; }
+.recipe-preparation h3 { margin: 20px 0 8px; color: var(--teal-900); font-size: 17px; }
+.recipe-preparation h3:first-child { margin-top: 0; }
+.recipe-preparation p { margin: 0 0 12px; line-height: 1.65; }
+.recipe-preparation ol { margin: 0 0 14px; padding-left: 24px; }
+.recipe-preparation li { margin-bottom: 8px; line-height: 1.6; }
 .shopping-add-input-wrapper { position: relative; flex: 1 1 240px; min-width: 0; }
 .shopping-add-input-wrapper > input { width: 100%; }
 .shopping-ingredient-suggestions { position: absolute; z-index: 25; top: calc(100% + 5px); right: 0; left: 0; display: grid; max-height: 320px; overflow: auto; padding: 5px; border: 1px solid #cde5df; border-radius: 12px; background: #fff; box-shadow: 0 14px 34px #164c4324; }
