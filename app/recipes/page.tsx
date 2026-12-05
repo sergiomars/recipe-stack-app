@@ -9,22 +9,20 @@ import RecipesToolbar from "@/components/RecipesToolbar";
 export const dynamic = "force-dynamic";
 
 function RecipeCard({ recipe, favorite, canFavorite, isOwner }: { recipe: any; favorite: boolean; canFavorite: boolean; isOwner: boolean }) {
-  const creatorLabel = recipe.created_by ? isOwner ? "Von dir erstellt" : recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
+  const creatorLabel = recipe.created_by && !isOwner ? recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
   return <article className="card recipe-card">
     <div className="recipe-card-top">
-      <div>{creatorLabel && <span className="badge recipe-author-badge">{creatorLabel}</span>}{isOwner && <span className={`badge recipe-visibility-badge${recipe.is_published ? " is-public" : ""}`}>{recipe.is_published ? "Öffentlich" : "Nur für dich"}</span>}</div>
+      <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>
       {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
     </div>
-    <Link href={`/recipes/${recipe.id}`} className="recipe-card-link">
-      <h3>{recipe.title}</h3>
-      <p className="muted">{recipe.description || "Keine Beschreibung."}</p>
-    </Link>
+    <Link href={`/recipes/${recipe.id}`} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
+    {creatorLabel && <p className="recipe-card-author muted">{creatorLabel}</p>}
     <div className="recipe-card-actions"><AddToStack recipeId={recipe.id} />{isOwner && <Link className="btn secondary" href={`/recipes/${recipe.id}/edit`}>Bearbeiten</Link>}</div>
   </article>;
 }
 
-export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ type?: string | string[]; origin?: string | string[]; createdBy?: string }> }) {
-  const { type: requestedTypeIds, origin: requestedOriginIds, createdBy } = await searchParams;
+export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ type?: string | string[]; origin?: string | string[]; visibility?: string }> }) {
+  const { type: requestedTypeIds, origin: requestedOriginIds, visibility } = await searchParams;
   const supabase = await createSupabaseServerClient();
   const [{ data: recipes, error }, { data: { user } }, { data: categories }] = await Promise.all([
     supabase.from("recipes")
@@ -38,7 +36,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const requestedOrigins = Array.isArray(requestedOriginIds) ? requestedOriginIds : requestedOriginIds ? [requestedOriginIds] : [];
   const selectedTypeIds = [...new Set(requestedTypes.filter(id => categoryOptions.some(item => item.id === id && item.kind === "type")))];
   const selectedOriginIds = [...new Set(requestedOrigins.filter(id => categoryOptions.some(item => item.id === id && item.kind === "origin")))];
-  const ownRecipesOnly = Boolean(user && createdBy === "me");
+  const privateRecipesOnly = Boolean(user && visibility === "private");
 
   let favoriteIds = new Set<string>();
   let hiddenRecipeIds = new Set<string>();
@@ -58,7 +56,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     !hiddenRecipeIds.has(recipe.id)
     && (!selectedTypeIds.length || recipe.categories?.some((link: any) => relationArray(link.category).some((item: any) => item.kind === "type" && selectedTypeIds.includes(item.id))))
     && (!selectedOriginIds.length || recipe.categories?.some((link: any) => relationArray(link.category).some((item: any) => item.kind === "origin" && selectedOriginIds.includes(item.id))))
-    && (!ownRecipesOnly || recipe.created_by === user?.id)
+    && (!privateRecipesOnly || (recipe.created_by === user?.id && !recipe.is_published))
   );
   const favoriteRecipes = filteredRecipes.filter(recipe => favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
   const otherRecipes = filteredRecipes.filter(recipe => !favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
@@ -67,18 +65,18 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     <main className="container">
       {error && <div className="card" role="alert">Rezepte konnten nicht geladen werden: {error.message}</div>}
       {user && <section className="recipe-section">
-        <div className="section-heading recipes-section-heading recipes-favorites-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe showOwnRecipesFilter ownRecipesOnly={ownRecipesOnly} /></div>
+        <div className="section-heading recipes-section-heading recipes-favorites-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe showPrivateRecipesFilter privateRecipesOnly={privateRecipesOnly} /></div>
         {favoritesError && <div className="card" role="alert">Favoriten konnten nicht geladen werden: {favoritesError}</div>}
-        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{ownRecipesOnly ? "Keine eigenen Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
+        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{privateRecipesOnly ? "Keine privaten Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
       </section>}
       <section className="recipe-section">
         <div className={`section-heading recipes-section-heading${user ? " recipes-all-heading" : ""}`}>
           <div><h2>Alle Rezepte</h2></div>
-          {!user && <RecipesToolbar categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe={false} showOwnRecipesFilter={false} ownRecipesOnly={false} />}
+          {!user && <RecipesToolbar categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe={false} showPrivateRecipesFilter={false} privateRecipesOnly={false} />}
         </div>
         <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
       </section>
-      {!error && !filteredRecipes.length && <div className="card">{ownRecipesOnly ? "Du hast noch keine Rezepte erstellt." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Rezepte mit diesen Filtern." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
+      {!error && !filteredRecipes.length && <div className="card">{privateRecipesOnly ? "Du hast keine privaten Rezepte." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Rezepte mit diesen Filtern." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
       {user && <div className="hidden-recipes-entry"><Link href="/recipes/hidden">Ausgeblendete Rezepte verwalten <span aria-hidden="true">→</span></Link></div>}
     </main>
   );

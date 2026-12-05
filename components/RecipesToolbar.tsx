@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 
 type Classification = { id: string; name: string; kind: "type" | "origin" };
 
-export default function RecipesToolbar({ categories, selectedTypeIds, selectedOriginIds, canCreateRecipe, showOwnRecipesFilter, ownRecipesOnly }: { categories: Classification[]; selectedTypeIds: string[]; selectedOriginIds: string[]; canCreateRecipe: boolean; showOwnRecipesFilter: boolean; ownRecipesOnly: boolean }) {
+export default function RecipesToolbar({ categories, selectedTypeIds, selectedOriginIds, canCreateRecipe, showPrivateRecipesFilter, privateRecipesOnly }: { categories: Classification[]; selectedTypeIds: string[]; selectedOriginIds: string[]; canCreateRecipe: boolean; showPrivateRecipesFilter: boolean; privateRecipesOnly: boolean }) {
   const router = useRouter();
   const [types, setTypes] = useState(selectedTypeIds);
   const [origins, setOrigins] = useState(selectedOriginIds);
-  const [ownOnly, setOwnOnly] = useState(ownRecipesOnly);
+  const [privateOnly, setPrivateOnly] = useState(privateRecipesOnly);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDetailsElement>(null);
 
-  useEffect(() => { setTypes(selectedTypeIds); setOrigins(selectedOriginIds); setOwnOnly(ownRecipesOnly); }, [selectedTypeIds, selectedOriginIds, ownRecipesOnly]);
+  useEffect(() => { setTypes(selectedTypeIds); setOrigins(selectedOriginIds); setPrivateOnly(privateRecipesOnly); }, [selectedTypeIds, selectedOriginIds, privateRecipesOnly]);
   useEffect(() => {
     if (!open) return;
     function closeOutside(event: PointerEvent) { if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false); }
@@ -23,11 +23,11 @@ export default function RecipesToolbar({ categories, selectedTypeIds, selectedOr
     return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeOnEscape); };
   }, [open]);
 
-  function apply(nextTypes: string[], nextOrigins: string[], nextOwn: boolean) {
+  function apply(nextTypes: string[], nextOrigins: string[], nextPrivate: boolean) {
     const params = new URLSearchParams();
     nextTypes.forEach(id => params.append("type", id));
     nextOrigins.forEach(id => params.append("origin", id));
-    if (nextOwn) params.set("createdBy", "me");
+    if (nextPrivate) params.set("visibility", "private");
     router.replace(params.size ? `/recipes?${params}` : "/recipes");
   }
   function toggle(id: string, kind: "type" | "origin") {
@@ -36,10 +36,10 @@ export default function RecipesToolbar({ categories, selectedTypeIds, selectedOr
     const nextTypes = kind === "type" ? next : types;
     const nextOrigins = kind === "origin" ? next : origins;
     if (kind === "type") setTypes(next); else setOrigins(next);
-    apply(nextTypes, nextOrigins, ownOnly);
+    apply(nextTypes, nextOrigins, privateOnly);
   }
-  function toggleOwn() { const next = !ownOnly; setOwnOnly(next); apply(types, origins, next); }
-  const selectedCount = selectedTypeIds.length + selectedOriginIds.length + Number(ownRecipesOnly);
+  function togglePrivate() { const next = !privateOnly; setPrivateOnly(next); apply(types, origins, next); }
+  const selectedCount = selectedTypeIds.length + selectedOriginIds.length + Number(privateRecipesOnly);
 
   return <div className="recipes-toolbar">
     <details ref={menuRef} className="recipe-filter-menu" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
@@ -48,7 +48,7 @@ export default function RecipesToolbar({ categories, selectedTypeIds, selectedOr
         <span>Filter</span>{selectedCount > 0 && <span className="recipe-filter-count">{selectedCount}</span>}
       </summary>
       <div className="recipe-filter-popover">
-        <div className="recipe-filter-popover-heading"><strong>Filter</strong><button type="button" className="text-button" onClick={() => { setTypes([]); setOrigins([]); setOwnOnly(false); apply([], [], false); }} disabled={!types.length && !origins.length && !ownOnly}>Zurücksetzen</button></div>
+        <div className="recipe-filter-popover-heading"><strong>Filter</strong><button type="button" className="text-button" onClick={() => { setTypes([]); setOrigins([]); setPrivateOnly(false); apply([], [], false); }} disabled={!types.length && !origins.length && !privateOnly}>Zurücksetzen</button></div>
         {(["type", "origin"] as const).map(kind => {
           const options = categories.filter(item => item.kind === kind);
           const selected = kind === "type" ? types : origins;
@@ -57,7 +57,7 @@ export default function RecipesToolbar({ categories, selectedTypeIds, selectedOr
             {options.length ? <div className="recipe-filter-options">{options.map(item => <label key={item.id} className="recipe-filter-option"><input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item.id, kind)} /><span>{item.name}</span></label>)}</div> : <p className="muted">Noch keine {kind === "type" ? "Rezeptarten" : "Herkünfte"} vorhanden.</p>}
           </div>;
         })}
-        {showOwnRecipesFilter && <div className="recipe-filter-group recipe-owner-filter-group"><span className="recipe-filter-label">Ersteller</span><label className="recipe-filter-option"><input type="checkbox" checked={ownOnly} onChange={toggleOwn} /><span>Von dir erstellt</span></label></div>}
+        {showPrivateRecipesFilter && <div className="recipe-filter-group recipe-owner-filter-group"><span className="recipe-filter-label">Sichtbarkeit</span><label className="recipe-filter-option"><input type="checkbox" checked={privateOnly} onChange={togglePrivate} /><span>Nur für dich</span></label></div>}
       </div>
     </details>
     {canCreateRecipe && <Link className="btn" href="/recipes/new">+ Rezept</Link>}
