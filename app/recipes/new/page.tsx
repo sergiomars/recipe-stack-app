@@ -14,8 +14,8 @@ export default function NewRecipe() {
   const [categories,setCategories] = useState<{id:string;name:string;kind:"type"|"origin"}[]>([]);
   const [typeIds,setTypeIds] = useState<string[]>([]);
   const [originId,setOriginId] = useState("");
-  const [ingredients,setIngredients] = useState("200 g Pasta\n2 Eier\n50 g Parmesan");
-  const [steps,setSteps] = useState("Pasta kochen.\nEier und Parmesan verrühren.\nAlles mischen.");
+  const [ingredients,setIngredients] = useState("");
+  const [steps,setSteps] = useState("");
   const [busy,setBusy] = useState(false);
 
   useEffect(() => {
@@ -59,12 +59,12 @@ export default function NewRecipe() {
     <h1>Neues Rezept</h1>
     <form className="form" onSubmit={save}>
       <label>Titel</label><input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="z.B. Spaghetti Carbonara"/>
-      <label>Beschreibung</label><textarea value={description} onChange={e=>setDescription(e.target.value)} />
+      <label>Beschreibung</label><textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Kurze Beschreibung des Rezepts…" />
       <label>Rezeptarten (Mehrfachauswahl)</label><div className="category-options">{categories.filter(category=>category.kind==="type").map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={typeIds.includes(category.id)} onChange={event=>setTypeIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
       <label htmlFor="recipe-origin">Rezept-Herkunft</label><select id="recipe-origin" value={originId} onChange={event=>setOriginId(event.target.value)}><option value="">Keine ausgewählt</option>{categories.filter(category=>category.kind==="origin").map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
-      <label>Zutaten für 4 Personen</label><p className="muted recipe-serving-note">Alle Mengen in diesem Rezept beziehen sich auf 4 Personen. Beim Einplanen in deine Menüs kannst du die Personenzahl anpassen.</p><textarea rows={7} value={ingredients} onChange={e=>setIngredients(e.target.value)} />
+      <label>Zutaten für 4 Personen</label><p className="muted recipe-serving-note">Alle Mengen in diesem Rezept beziehen sich auf 4 Personen. Beim Einplanen in deine Menüs kannst du die Personenzahl anpassen.</p><textarea rows={7} value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder={"200 g Pasta\n2 Eier\n50 g Parmesan"} />
       <p className="muted">Eine Zutat pro Zeile, z.B. <code>200 g Pasta</code>.</p>
-      <label>Zubereitung</label><textarea rows={7} value={steps} onChange={e=>setSteps(e.target.value)} />
+      <label>Zubereitung</label><textarea rows={7} value={steps} onChange={e=>setSteps(e.target.value)} placeholder={"Pasta kochen.\nEier und Parmesan verrühren.\nAlles mischen."} />
       <div className="space" />
       <button className="btn" disabled={busy}>{busy ? "Speichere..." : "Rezept speichern"}</button>
     </form>
