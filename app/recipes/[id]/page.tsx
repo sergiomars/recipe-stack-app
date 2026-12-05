@@ -25,15 +25,15 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
   const preparationText=(steps??[]).map(step=>step.description).join("\n");
   const structuredPreparation=(steps??[]).length===1&&isStructuredPreparation((steps??[])[0].description);
 
-  return <main className="container">
+  return <main className="container recipe-detail-page">
     {recipe.created_by&&<><span className="badge recipe-author-badge">{isOwner?"Von dir erstellt":recipe.created_by_name?`Erstellt von ${recipe.created_by_name}`:"Community-Rezept"}</span>{isOwner&&<span className={`badge recipe-visibility-badge${recipe.is_published?" is-public":""}`}>{recipe.is_published?"Öffentlich":"Nur für dich"}</span>}</>}
     {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.kind === "type" ? "Rezeptart: " : "Herkunft: "}{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
     <h1>{recipe.title}</h1><p className="muted">{recipe.description}</p>
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user && <FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)} />}{isOwner && <Link className="btn secondary" href={`/recipes/${id}/edit`}>Bearbeiten</Link>}{user && <HideRecipeButton recipeId={id} initiallyHidden={Boolean(hiddenRecipe)} />}</div>
     <div className="space"/>
-    <div className="grid">
-      <section className="card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
-      <section className="card"><h2>Zubereitung</h2>{structuredPreparation ? <div className="recipe-preparation">{parsePreparation(preparationText).map((block,index)=>block.type==="heading" ? <h3 key={index}>{block.text}</h3> : block.type==="list" ? <ol key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ol> : <p key={index}>{block.text}</p>)}</div> : <ol>{(steps??[]).map(s=><li key={s.id} style={{marginBottom:12}}>{s.description}</li>)}</ol>}</section>
+    <div className="grid recipe-detail-grid">
+      <section className="card recipe-ingredients-card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
+      <section className="card recipe-preparation-card"><h2>Zubereitung</h2>{structuredPreparation ? <div className="recipe-preparation">{parsePreparation(preparationText).map((block,index)=>block.type==="heading" ? <h3 key={index}>{block.text}</h3> : block.type==="list" ? <ol key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ol> : <p key={index}>{block.text}</p>)}</div> : <ol className="recipe-legacy-steps">{(steps??[]).map(s=><li key={s.id}>{s.description}</li>)}</ol>}</section>
     </div>
   </main>;
 }

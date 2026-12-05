@@ -54,8 +54,8 @@ export default function AuthNav() {
   const fullName = [account.firstName, account.lastName].filter(Boolean).join(" ");
 
   return <>
-    <Link href="/shopping">Einkauf</Link>
     <Link href="/stack">Menüs</Link>
+    <Link href="/shopping">Einkauf</Link>
     <Link href="/lists">Listen</Link>
     <Link href="/calendar">Kalender</Link>
     <details className="account-menu">

@@ -171,6 +171,13 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-preparation p { margin: 0 0 12px; line-height: 1.65; }
 .recipe-preparation ol { margin: 0 0 14px; padding-left: 24px; }
 .recipe-preparation li { margin-bottom: 8px; line-height: 1.6; }
+.recipe-detail-page { width: min(1320px, 100%); }
+.recipe-detail-grid { grid-template-columns: minmax(260px, .72fr) minmax(0, 1.55fr); align-items: start; gap: 22px; }
+.recipe-preparation-card { padding: clamp(24px, 3vw, 40px); }
+.recipe-preparation-card h2 { margin-top: 0; margin-bottom: 24px; }
+.recipe-preparation { max-width: 78ch; font-size: 16px; }
+.recipe-legacy-steps { max-width: 78ch; margin: 0; padding-left: 25px; }
+.recipe-legacy-steps li { margin-bottom: 16px; padding-left: 5px; font-size: 16px; line-height: 1.65; }
 .shopping-add-input-wrapper { position: relative; flex: 1 1 240px; min-width: 0; }
 .shopping-add-input-wrapper > input { width: 100%; }
 .shopping-ingredient-suggestions { position: absolute; z-index: 25; top: calc(100% + 5px); right: 0; left: 0; display: grid; max-height: 320px; overflow: auto; padding: 5px; border: 1px solid #cde5df; border-radius: 12px; background: #fff; box-shadow: 0 14px 34px #164c4324; }
@@ -489,6 +496,7 @@ label { display: block; margin: 12px 0 6px; color: var(--teal-950); font-weight:
 h1, h2, h3 { line-height: 1.2; }
 
 @media (max-width: 850px) {
+  .recipe-detail-grid { grid-template-columns: 1fr; }
   .hero-panel { grid-template-columns: 1fr; }
   .hero-copy { padding-bottom: 12px; }
   .hero-visual { min-height: 310px; }
