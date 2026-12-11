@@ -238,7 +238,14 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-section .section-heading { margin-bottom: 16px; }
 .recipe-card { min-width: 0; }
 .recipes-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 9px; margin: 0; flex: 0 0 auto; }
-.recipe-filter-menu { position: relative; }
+.recipe-name-search { display: flex; align-items: center; flex: 0 1 220px; min-width: 0; margin: 0; border: 1px solid #c6e1dc; border-radius: 11px; background: #fbfefd; }
+.recipe-name-search:focus-within { border-color: var(--teal-600); box-shadow: 0 0 0 4px #20b8aa22; }
+.recipe-name-search input { flex: 1 1 0; min-width: 0; height: 41px; padding: 0 0 0 10px; border: 0; border-radius: 11px; background: transparent; font-size: 16px; box-shadow: none; }
+.recipe-name-search input::-webkit-search-cancel-button { appearance: none; }
+.recipe-name-search button { display: grid; place-items: center; flex: 0 0 32px; height: 41px; padding: 0; border: 0; background: transparent; color: var(--teal-800); cursor: pointer; font-size: 19px; }
+.recipe-name-search button:focus-visible { outline: 2px solid var(--teal-600); outline-offset: -2px; border-radius: 8px; }
+.recipe-name-search button svg { width: 18px; height: 18px; }
+.recipe-filter-menu { position: relative; flex: 0 0 auto; }
 .recipe-filter-menu > summary { list-style: none; }
 .recipe-filter-menu > summary::-webkit-details-marker { display: none; }
 .recipe-filter-button { min-height: 43px; padding: 9px 13px; }
@@ -598,10 +605,12 @@ h1, h2, h3 { line-height: 1.2; }
   .module-icon { margin-bottom: 16px; }
   .section-heading { align-items: start; flex-direction: column; }
   .recipes-section-heading { align-items: flex-start; }
-  .recipes-toolbar { justify-content: flex-start; width: 100%; }
+  .recipes-toolbar { position: relative; justify-content: flex-start; width: 100%; }
+  .recipe-name-search { flex: 1 1 0; }
   .recipes-favorites-heading { flex-direction: column-reverse; align-items: stretch; }
   .recipes-favorites-heading .recipes-toolbar { justify-content: flex-end; }
-  .recipe-filter-popover { left: 0; right: auto; }
+  .recipes-toolbar .recipe-filter-menu { position: static; }
+  .recipes-toolbar .recipe-filter-popover { left: auto; right: 0; max-width: 100%; }
   .recipes-toolbar > .btn { white-space: nowrap; }
   .list li { align-items: flex-start; }
 }
