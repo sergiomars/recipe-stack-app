@@ -107,27 +107,20 @@
   font-size: .9rem;
   line-height: 1.45;
 }
-.meals, .categories, .savedMenus ul { margin: 0; padding: 0; list-style: none; }
-.meals li { display: grid; grid-template-columns: minmax(65px, 94px) minmax(0, 1fr); gap: 10px; align-items: center; padding: 9px 0; }
-.meals li + li { border-top: 1px solid var(--line); }
-.mealDay { color: #086a5e; font-size: .83rem; font-weight: 800; }
-.mealSlot { display: block; color: var(--ink-soft); margin-bottom: 2px; font-size: .74rem; }
-.meals a { display: inline-block; color: var(--teal-950); font-weight: 750; overflow-wrap: anywhere; }
-.meals a:hover, .savedMenus a:hover { text-decoration: underline; text-underline-offset: .18em; }
-.savedMenus { margin: 10px 0 2px; }
-.savedMenus h3 { margin: 0 0 7px; color: var(--ink-soft); font-size: .78rem; font-weight: 750; }
-.savedMenus ul { display: flex; flex-wrap: wrap; gap: 6px; }
-.savedMenus a {
-  display: block;
-  padding: 6px 9px;
-  border: 1px solid #dcefeb;
-  border-radius: 10px;
-  color: var(--teal-900);
-  background: #f6fbf8;
-  font-size: .8rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
+.meals, .categories { margin: 0; padding: 0; list-style: none; }
+.meals li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding: 9px 0;
 }
+.meals li + li { border-top: 1px solid var(--line); }
+.mealSchedule { flex: 0 0 auto; color: var(--ink-soft); font-size: .79rem; }
+.mealSchedule time { color: #086a5e; font-weight: 750; }
+.meals a { flex: 0 1 auto; min-width: 0; color: var(--teal-950); font-weight: 750; overflow-wrap: anywhere; }
+.meals a:hover { text-decoration: underline; text-underline-offset: .18em; }
 .note { margin: 9px 0 0; color: var(--ink-soft); font-size: .82rem; }
 
 .shoppingStats { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
@@ -170,7 +163,7 @@
 .cardFooter { display: flex; justify-content: space-between; flex-wrap: wrap; column-gap: 15px; margin-top: auto; padding-top: 13px; }
 .textLink { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: #086a5e; font-size: .86rem; font-weight: 800; }
 .textLink:hover { text-decoration: underline; text-underline-offset: .2em; }
-.heroLink:focus-visible, .textLink:focus-visible, .meals a:focus-visible, .savedMenus a:focus-visible, .listLinks a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+.heroLink:focus-visible, .textLink:focus-visible, .meals a:focus-visible, .listLinks a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
 
 .listLinks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .listLinks a {

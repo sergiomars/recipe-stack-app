@@ -2,15 +2,19 @@ import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import type { createSupabaseServerClient } from "@/lib/supabase-server";
 import { relationArray } from "@/lib/relations";
-import { DASHBOARD_TIME_ZONE, dashboardMealSlots, dashboardWeek, makeShoppingOverview, sortDashboardMeals, type DashboardMealSlot } from "@/lib/home-dashboard";
+import { DASHBOARD_TIME_ZONE, dashboardMealSlots, dashboardDates, dashboardMenuRows, makeShoppingOverview, type DashboardMealSlot } from "@/lib/home-dashboard";
 import type { ShoppingCategory } from "@/lib/shopping-categories";
 import styles from "./HomeDashboard.module.css";
 
 type Recipe = { id: string; title: string };
 const DASHBOARD_LIST_LIMIT = 5;
-type DashboardMeal = { id: string; plan_date: string; meal_type: DashboardMealSlot; recipe: { title: string } | { title: string }[] | null; recipe_id: string };
+const DASHBOARD_MENU_LIMIT = 8;
+const MENU_CALENDAR_LOOKAHEAD_LIMIT = 90;
+type DashboardMeal = { plan_date: string; meal_type: DashboardMealSlot; recipe: { title: string } | { title: string }[] | null; recipe_id: string };
 type ShoppingCategoryRow = { ingredient_key: string; category: ShoppingCategory };
 const mealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
+const shortMealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, day: "numeric", month: "short" });
+const fullMealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const heroDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
 const eventDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -26,10 +30,10 @@ function Icon({ name }: { name: DashboardIcon }) {
   </svg>;
 }
 
-function CardHeading({ id, title, subtitle, icon }: { id: string; title: string; subtitle: string; icon: DashboardIcon }) {
+function CardHeading({ id, title, subtitle, icon }: { id: string; title: string; subtitle?: string; icon: DashboardIcon }) {
   return <header className={styles.cardHeading}>
     <span className={styles.icon}><Icon name={icon} /></span>
-    <div><h2 id={id}>{title}</h2><p>{subtitle}</p></div>
+    <div><h2 id={id}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
   </header>;
 }
 
@@ -37,12 +41,12 @@ export default async function HomeDashboard({
   supabase, user,
 }: { supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>; user: User }) {
   const now = new Date();
-  const { today, tomorrow, end } = dashboardWeek(now);
+  const { today, tomorrow } = dashboardDates(now);
   const [calendar, stack, shopping, catalog, overrides, event, lists] = await Promise.all([
-    supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
-      .eq("user_id", user.id).gte("plan_date", today).lt("plan_date", end).order("plan_date"),
+    supabase.from("calendar_meals").select("plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
+      .eq("user_id", user.id).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT),
     supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
-      .eq("user_id", user.id).order("position").order("id").limit(8),
+      .eq("user_id", user.id).order("position").order("id").limit(DASHBOARD_MENU_LIMIT),
     supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", user.id).limit(1000),
     supabase.from("shopping_ingredient_categories").select("ingredient_key,category"),
     supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", user.id),
@@ -52,14 +56,13 @@ export default async function HomeDashboard({
       .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT),
   ]);
 
-  const meals = sortDashboardMeals(((calendar.data ?? []) as unknown as DashboardMeal[]).flatMap(row => {
+  const assignments = ((calendar.data ?? []) as unknown as DashboardMeal[]).flatMap(row => {
     const recipe = relationArray(row.recipe)[0];
     return recipe ? [{ ...row, recipe }] : [];
-  }));
+  });
   const stackRecipes = (stack.data ?? []).flatMap(row => relationArray(row.recipe)) as Recipe[];
   const stackCount = stack.count ?? stackRecipes.length;
-  const inCalendar = new Set(meals.map(meal => meal.recipe_id));
-  const savedMenus = stackRecipes.filter(recipe => !inCalendar.has(recipe.id)).slice(0, 3);
+  const menus = dashboardMenuRows(assignments, stackRecipes, DASHBOARD_MENU_LIMIT);
   const items = shopping.data ?? [];
   const truncated = shopping.count !== null && shopping.count > items.length;
   const exactOpen = truncated ? await supabase.from("shopping_items")
@@ -77,9 +80,9 @@ export default async function HomeDashboard({
   const nextEvent = event.data;
   const recentLists = lists.data ?? [];
   function dayLabel(date: string) {
-    if (date === today) return "Heute";
-    if (date === tomorrow) return "Morgen";
-    return mealDateFormat.format(new Date(date + "T12:00:00Z"));
+    const day = new Date(date + "T12:00:00Z");
+    if (date === today || date === tomorrow) return `${date === today ? "Heute" : "Morgen"}, ${shortMealDateFormat.format(day)}`;
+    return (date.slice(0, 4) === today.slice(0, 4) ? mealDateFormat : fullMealDateFormat).format(day);
   }
 
   return <main className={styles.dashboard}>
@@ -94,23 +97,18 @@ export default async function HomeDashboard({
 
     <div className={styles.contentGrid}>
       <section className={styles.card} aria-labelledby="dashboard-menu-title">
-        <CardHeading id="dashboard-menu-title" title="Geplante Menüs" subtitle="Heute und die nächsten 6 Tage" icon="calendar" />
-        {calendar.error ? <p className={styles.empty}>Kalendermenüs konnten gerade nicht geladen werden.</p>
-          : meals.length ? <>
-            <ul className={styles.meals}>{meals.slice(0, 5).map(meal =>
-              <li key={meal.id}>
-                <time className={styles.mealDay} dateTime={meal.plan_date}>{dayLabel(meal.plan_date)}</time>
-                <div><span className={styles.mealSlot}>{dashboardMealSlots[meal.meal_type]}</span>
-                  <Link href={`/recipes/${meal.recipe_id}`}>{meal.recipe.title}</Link></div>
-              </li>
-            )}</ul>
-            {meals.length > 5 && <p className={styles.note}>{meals.length - 5} weitere im Kalender</p>}
-          </> : <p className={styles.empty}>Für die nächsten 7 Tage ist noch kein Menü im Kalender eingetragen.</p>}
-        {savedMenus.length > 0 && <div className={styles.savedMenus}><h3>In deinen Menüs gespeichert</h3><ul>{savedMenus.map(recipe =>
-          <li key={recipe.id}><Link href={`/recipes/${recipe.id}`}>{recipe.title}</Link></li>
-        )}</ul></div>}
+        <CardHeading id="dashboard-menu-title" title="Geplante Menüs" icon="calendar" />
+        {menus.length > 0 && <ul className={styles.meals}>{menus.map(menu =>
+          <li key={menu.id}>
+            <Link href={`/recipes/${menu.id}`}>{menu.title}</Link>
+            {menu.scheduled && <span className={styles.mealSchedule}>
+              <time dateTime={menu.scheduled.plan_date}>{dayLabel(menu.scheduled.plan_date)}</time>
+              <span aria-hidden="true"> · </span>{dashboardMealSlots[menu.scheduled.meal_type]}
+            </span>}
+          </li>
+        )}</ul>}
+        {calendar.error && stack.error && <p className={styles.empty}>Menüs konnten gerade nicht geladen werden.</p>}
         <footer className={styles.cardFooter}>
-          <Link className={styles.textLink} href="/calendar">Zum Kalender <span aria-hidden="true">→</span></Link>
           <Link className={styles.textLink} href="/stack">
             {stack.error || !stackCount ? "Deine Menüs" : `Alle Menüs (${stackCount})`} <span aria-hidden="true">→</span>
           </Link>

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dashboardWeek, makeShoppingOverview, sortDashboardMeals } from "../lib/home-dashboard";
+import { dashboardDates, dashboardMenuRows, makeShoppingOverview, sortDashboardMeals } from "../lib/home-dashboard";
 
-test("seven-day dashboard window uses the Swiss date even around midnight and daylight saving", () => {
-  assert.deepEqual(dashboardWeek(new Date("2026-03-28T23:30:00Z")), {
-    today: "2026-03-29", tomorrow: "2026-03-30", end: "2026-04-05",
+test("dashboard uses the Swiss date even around midnight and daylight saving", () => {
+  assert.deepEqual(dashboardDates(new Date("2026-03-28T23:30:00Z")), {
+    today: "2026-03-29", tomorrow: "2026-03-30",
   });
-  assert.equal(dashboardWeek(new Date("2026-12-31T23:30:00Z")).today, "2027-01-01");
+  assert.equal(dashboardDates(new Date("2026-12-31T23:30:00Z")).today, "2027-01-01");
 });
 
 test("sorts scheduled meals by date and then breakfast, lunch, dinner", () => {
@@ -28,4 +28,20 @@ test("counts only open items per category and prefers the user's override", () =
   assert.deepEqual(stats.groups.map(({ id, count }) => [id, count]), [["produce", 1], ["other", 2]]);
   assert.deepEqual([stats.total, stats.open, stats.done], [4, 3, 1]);
   assert.deepEqual(makeShoppingOverview([], {}, {}), { total: 0, open: 0, done: 0, groups: [] });
+});
+
+test("renders one row per recipe, shows its earliest upcoming date and keeps unscheduled names", () => {
+  const upcoming = [
+    { recipe_id: "a", recipe: { title: "Rösti" }, plan_date: "2026-12-20", meal_type: "morning" },
+    { recipe_id: "b", recipe: { title: "Suppe" }, plan_date: "2026-12-11", meal_type: "lunch" },
+    { recipe_id: "b", recipe: { title: "Suppe" }, plan_date: "2026-12-11", meal_type: "morning" },
+  ] as const;
+  const rows = dashboardMenuRows([...upcoming], [{ id: "a", title: "Rösti" }, { id: "c", title: "Lasagne" }], 8);
+  assert.deepEqual(rows, [
+    { id: "b", title: "Suppe", scheduled: { plan_date: "2026-12-11", meal_type: "morning" } },
+    { id: "a", title: "Rösti", scheduled: { plan_date: "2026-12-20", meal_type: "morning" } },
+    { id: "c", title: "Lasagne" },
+  ]);
+  assert.deepEqual(dashboardMenuRows([], [], 8), []);
+  assert.equal(dashboardMenuRows([...upcoming], [], 1).length, 1);
 });
