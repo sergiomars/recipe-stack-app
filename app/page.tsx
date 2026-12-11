@@ -1,10 +1,18 @@
 import Link from "next/link";
+import HomeDashboard from "@/components/HomeDashboard";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
+
+export default async function Home() {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return user ? <HomeDashboard supabase={supabase} user={user} /> : <GuestHome />;
+}
 
 function ModuleIcon({ children }: { children: React.ReactNode }) {
   return <span className="module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg></span>;
 }
 
-export default function Home() {
+function GuestHome() {
   return (
     <main className="home-shell">
       <section className="hero-panel">

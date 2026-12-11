@@ -27,7 +27,7 @@ export default function AuthForm({ adminMode = false }: { adminMode?: boolean })
         setBusy(false);
         return;
       }
-      router.replace(adminMode ? "/admin" : "/stack");
+      router.replace(adminMode ? "/admin" : "/");
       router.refresh();
       return;
     }
@@ -40,7 +40,7 @@ export default function AuthForm({ adminMode = false }: { adminMode?: boolean })
     if (error) {
       setMessage(error.message);
     } else if (data.session) {
-      router.replace(adminMode ? "/admin" : "/stack");
+      router.replace(adminMode ? "/admin" : "/");
       router.refresh();
       return;
     } else {

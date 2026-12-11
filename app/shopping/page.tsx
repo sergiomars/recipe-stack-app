@@ -9,8 +9,9 @@ import { addShoppingItems, recentShoppingIngredients as loadRecentShoppingIngred
 import { matchShoppingIngredients, shoppingIngredientKey as ingredientKey, type RecentShoppingIngredient } from "@/lib/shopping-ingredient-suggestions";
 import { compareAlphabetically } from "@/lib/alphabetical";
 
+import { shoppingCategories, shoppingCategoryFor, type ShoppingCategory } from "@/lib/shopping-categories";
+
 type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean };
-type ShoppingCategory = "dairy" | "meat" | "bakery" | "produce" | "other";
 type IngredientCategoryRow = { ingredient_key: string; ingredient_name: string; category: ShoppingCategory };
 type IngredientCategoryOverride = { ingredient_key: string; category: ShoppingCategory };
 type PendingToggle = { id: number; checked: boolean; previousChecked: boolean };
@@ -46,13 +47,6 @@ function removeFromQueue(userId: string, itemId?: number) {
   writeQueue(userId, readQueue(userId).filter(item => item.id !== itemId));
 }
 function normalize(name: string) { return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("de-CH"); }
-const shoppingCategories: { id: ShoppingCategory; label: string }[] = [
-  { id: "dairy", label: "Milchprodukte" },
-  { id: "meat", label: "Fleisch" },
-  { id: "bakery", label: "Backwaren" },
-  { id: "produce", label: "Obst und Gemüse" },
-  { id: "other", label: "Sonstige (keine Zuordnung)" },
-];
 function isNetworkError(error: { message?: string }) {
   return !navigator.onLine || /fetch|network|offline|load failed|connection/i.test(error.message ?? "");
 }
@@ -272,8 +266,7 @@ export default function Shopping() {
   }
 
   function categoryFor(name: string): ShoppingCategory {
-    const key = ingredientKey(name);
-    return categoryOverrides[key] ?? defaultIngredientCategories[key] ?? "other";
+    return shoppingCategoryFor(name, defaultIngredientCategories, categoryOverrides);
   }
 
   async function toggleFavorite(item: Item) {
