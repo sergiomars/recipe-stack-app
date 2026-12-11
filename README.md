@@ -13,12 +13,19 @@ Eine kleine Next.js + Supabase App mit:
 3. Supabase URL + Anon Key eintragen
 4. `supabase/schema.sql` im Supabase SQL Editor ausführen
 5. `supabase/user-data-auth.sql` und `supabase/recipe-favorites.sql` ausführen
-6. `npm run dev`
+6. `supabase/shopping-ingredient-history.sql` für häufige Zutaten im Einkaufs-Autofill ausführen.
+7. `npm run dev`
 
 ## Deployment
 
 GitHub Repository erstellen, pushen und in Vercel importieren. Danach die beiden
 Supabase Environment Variables in Vercel hinterlegen.
+
+Für das Einkaufs-Autofill `supabase/shopping-ingredient-history.sql` vor dem
+Deployment im Supabase SQL Editor ausführen. Gezählt werden neue erfolgreiche
+Hinzufügungen (auch aus Menüs oder Lieblingszutaten); bestehende Listeneinträge
+werden nicht nachträglich gezählt. Ohne Migration bleiben die bisherigen
+Vorschläge verfügbar.
 
 ## Administration
 
