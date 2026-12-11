@@ -178,7 +178,7 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-preparation h3 { margin: 20px 0 8px; color: var(--teal-900); font-size: 17px; }
 .recipe-preparation h3:first-child { margin-top: 0; }
 .recipe-preparation p { margin: 0 0 12px; line-height: 1.65; }
-.recipe-preparation ol { margin: 0 0 14px; padding-left: 24px; }
+.recipe-preparation ol, .recipe-preparation ul { margin: 0 0 14px; padding-left: 24px; }
 .recipe-preparation li { margin-bottom: 8px; line-height: 1.6; }
 .recipe-detail-page { width: min(1320px, 100%); }
 .recipe-detail-grid { grid-template-columns: minmax(260px, .72fr) minmax(0, 1.55fr); align-items: start; gap: 22px; }

@@ -33,7 +33,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
     <div className="space"/>
     <div className="grid recipe-detail-grid">
       <section className="card recipe-ingredients-card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>
-      <section className="card recipe-preparation-card"><h2>Zubereitung</h2>{structuredPreparation ? <div className="recipe-preparation">{parsePreparation(preparationText).map((block,index)=>block.type==="heading" ? <h3 key={index}>{block.text}</h3> : block.type==="list" ? <ol key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ol> : <p key={index}>{block.text}</p>)}</div> : <ol className="recipe-legacy-steps">{(steps??[]).map(s=><li key={s.id}>{s.description}</li>)}</ol>}</section>
+      <section className="card recipe-preparation-card"><h2>Zubereitung</h2>{structuredPreparation ? <div className="recipe-preparation">{parsePreparation(preparationText).map((block,index)=>block.type==="heading" ? <h3 key={index}>{block.text}</h3> : block.type==="list" ? block.ordered ? <ol key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ol> : <ul key={index}>{block.items.map((item,itemIndex)=><li key={itemIndex}>{item}</li>)}</ul> : <p key={index}>{block.text}</p>)}</div> : <ol className="recipe-legacy-steps">{(steps??[]).map(s=><li key={s.id}>{s.description}</li>)}</ol>}</section>
     </div>
   </main>;
 }
