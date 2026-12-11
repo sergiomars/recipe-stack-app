@@ -47,6 +47,16 @@ export function dashboardMenuRows(assignments: MenuAssignment[], saved: MenuReci
   return [...menus.values()].slice(0, limit);
 }
 
+export const DASHBOARD_AGENDA_LIMIT = 10;
+
+export function dashboardAgendaPreview<Event, Meal>(events: readonly Event[], meals: readonly Meal[]) {
+  // Keep both sections useful; give any unneeded places to the other section.
+  const perSection = DASHBOARD_AGENDA_LIMIT / 2;
+  const eventLimit = DASHBOARD_AGENDA_LIMIT - Math.min(meals.length, perSection);
+  const mealLimit = DASHBOARD_AGENDA_LIMIT - Math.min(events.length, perSection);
+  return { events: events.slice(0, eventLimit), meals: meals.slice(0, mealLimit) };
+}
+
 export function makeShoppingOverview(
   items: { name: string; checked: boolean }[], defaults: ShoppingCategoryLookup, overrides: ShoppingCategoryLookup,
 ) {

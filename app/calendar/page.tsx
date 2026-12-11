@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { calendarDurationLabel } from "@/lib/calendar-format";
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import AuthGate from "@/components/AuthGate";
 import { createClient } from "@/lib/supabase";
 import { relationArray } from "@/lib/relations";
@@ -35,12 +37,6 @@ function dateKey(date: Date) {
 function toLocalDateTimeValue(date: Date) {
   return `${dateKey(date)}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
-function durationLabel(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (!hours) return `${rest} Min.`;
-  return rest ? `${hours} Std. ${rest} Min.` : `${hours} Std.`;
-}
 function layoutTimedEvents(events: CalendarEvent[]) {
   const laneEnds: number[] = [];
   return [...events].sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()).map(event => {
@@ -58,13 +54,27 @@ function weekLabel(start: Date, end: Date) {
 }
 
 export default function CalendarPage() {
+  return <Suspense fallback={<main className="container"><h1>Kalender</h1></main>}><CalendarContent /></Suspense>;
+}
+
+function CalendarContent() {
   const supabase = useMemo(() => createClient(), []);
   const [userId, setUserId] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [meals, setMeals] = useState<CalendarMeal[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [view, setView] = useState<CalendarView>("calendar");
+  const params = useSearchParams();
+  const view: CalendarView = params.get("view") === "upcoming" ? "upcoming" : "calendar";
+
+  function setView(nextView: CalendarView) {
+    if (nextView === view) return;
+    const url = new URL(window.location.href);
+    if (nextView === "upcoming") url.searchParams.set("view", "upcoming");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+  }
+
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
   const [upcomingMeals, setUpcomingMeals] = useState<CalendarMeal[]>([]);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
@@ -209,11 +219,11 @@ export default function CalendarPage() {
               const style = { top: `${((startMinute - 360) / 60) * 42}px`, height: `${Math.max(28, (visibleMinutes / 60) * 42 - 3)}px`, left: `calc(${lane * laneWidth}% + 3px)`, width: `calc(${laneWidth}% - 6px)` };
               return <div className="calendar-event-block" style={style} key={event.id}>
                 <strong className="calendar-event-title">{event.title}</strong>
-                <span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span>
+                <span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {calendarDurationLabel(event.duration_minutes)}</span>
                 <button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`} title="Eintrag löschen">×</button>
               </div>;
             })}</div>
-            {dayEvents.some(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22) && <div className="calendar-outside-hours"><span className="calendar-slot-label">Ausserhalb der Tagesansicht</span>{dayEvents.filter(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22).map(event => <div className="calendar-event-chip" key={event.id}><strong className="calendar-event-title">{event.title}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {durationLabel(event.duration_minutes)}</span><button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`}>×</button></div>)}</div>}
+            {dayEvents.some(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22) && <div className="calendar-outside-hours"><span className="calendar-slot-label">Ausserhalb der Tagesansicht</span>{dayEvents.filter(event => new Date(event.starts_at).getHours() < 6 || new Date(event.starts_at).getHours() > 22).map(event => <div className="calendar-event-chip" key={event.id}><strong className="calendar-event-title">{event.title}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · {calendarDurationLabel(event.duration_minutes)}</span><button className="icon-button" onClick={() => deleteEvent(event.id)} aria-label={`${event.title} löschen`}>×</button></div>)}</div>}
           </div>
         </article>;
       })}</div>
@@ -221,7 +231,7 @@ export default function CalendarPage() {
     {!recipes.length && <p className="calendar-footnote">Füge zuerst Rezepte zu <Link href="/stack">deinen Menüs</Link> hinzu, um sie im Kalender einzuplanen.</p>}
     </> : <section className="upcoming-calendar-grid">
       <article className="card upcoming-calendar-card"><div className="upcoming-calendar-heading"><span className="calendar-upcoming-icon" aria-hidden="true">◷</span><div><h2>Nächste Termine</h2><p className="muted">Deine anstehenden Einträge</p></div></div>
-        {upcomingEvents.length ? <ul className="list upcoming-calendar-list">{upcomingEvents.map(event => <li key={event.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(event.starts_at))}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span></time><div><strong>{event.title}</strong><small>{durationLabel(event.duration_minutes)}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Termine geplant</strong><span>Tippe im Kalender auf eine Uhrzeit, um einen Eintrag anzulegen.</span></div>}
+        {upcomingEvents.length ? <ul className="list upcoming-calendar-list">{upcomingEvents.map(event => <li key={event.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(event.starts_at))}</strong><span>{new Date(event.starts_at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span></time><div><strong>{event.title}</strong><small>{calendarDurationLabel(event.duration_minutes)}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Termine geplant</strong><span>Tippe im Kalender auf eine Uhrzeit, um einen Eintrag anzulegen.</span></div>}
       </article>
       <article className="card upcoming-calendar-card"><div className="upcoming-calendar-heading"><span className="calendar-upcoming-icon" aria-hidden="true">✦</span><div><h2>Geplante Menüs</h2><p className="muted">Deine nächsten Mahlzeiten</p></div></div>
         {upcomingMeals.length ? <ul className="list upcoming-calendar-list">{upcomingMeals.map(meal => <li key={meal.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${meal.plan_date}T12:00:00`))}</strong><span>{mealTypes.find(type => type.id === meal.meal_type)?.label}</span></time><div><strong>{meal.recipeTitle}</strong><small>{mealTypes.find(type => type.id === meal.meal_type)?.label}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Menüs geplant</strong><span>Plane Mahlzeiten im Kalender oder füge Rezepte zu deinen Menüs hinzu.</span></div>}
