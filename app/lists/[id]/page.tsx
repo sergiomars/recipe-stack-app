@@ -16,7 +16,10 @@ export default function CustomListDetailPage() {
   const [listName, setListName] = useState("");
   const [items, setItems] = useState<ListItem[]>([]);
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [deletingChecked, setDeletingChecked] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
@@ -56,6 +59,26 @@ export default function CustomListDetailPage() {
     else setItems(current => current.filter(item => item.id !== id));
   }
 
+  function startEditing(item: ListItem) {
+    setEditingId(item.id);
+    setEditName(item.name);
+  }
+
+  async function saveItem(event: FormEvent<HTMLFormElement>, item: ListItem) {
+    event.preventDefault();
+    const cleanName = editName.trim();
+    if (!cleanName || savingEdit) return;
+    setSavingEdit(true);
+    const { error } = await supabase.from("custom_list_items").update({ name: cleanName }).eq("id", item.id);
+    if (error) showToast(`Eintrag konnte nicht gespeichert werden: ${error.message}`, "error");
+    else {
+      setItems(current => current.map(entry => entry.id === item.id ? { ...entry, name: cleanName } : entry).sort((a,b)=>Number(a.checked)-Number(b.checked)||compareAlphabetically(a.name,b.name)));
+      setEditingId(null);
+      showToast("Eintrag gespeichert.", "info");
+    }
+    setSavingEdit(false);
+  }
+
   async function deleteCheckedItems() {
     if (deletingChecked) return;
     const checkedIds = items.filter(item => item.checked).map(item => item.id);
@@ -77,8 +100,11 @@ export default function CustomListDetailPage() {
       <form className="custom-list-item-form" onSubmit={addItem}><input aria-label="Neuer Eintrag" maxLength={200} required placeholder="Eintrag hinzufügen …" value={name} onChange={event => setName(event.target.value)} /><button className="btn" disabled={busy}>{busy ? "Wird hinzugefügt…" : "+ Hinzufügen"}</button></form>
       <section className="card custom-list-items-card">
         {items.length ? <ul className="list custom-list-items">{items.map(item => <li key={item.id}>
-          <label className={`custom-list-item-label${item.checked ? " is-checked" : ""}`}><input type="checkbox" checked={item.checked} onChange={() => toggleItem(item)} /><span>{item.name}</span></label>
-          <button className="custom-list-delete" onClick={() => deleteItem(item.id)} aria-label={`${item.name} löschen`} title="Eintrag löschen">×</button>
+          {editingId === item.id ? <form className="custom-list-entry-edit" onSubmit={event => saveItem(event, item)}><input aria-label="Eintrag bearbeiten" maxLength={200} required autoFocus value={editName} onChange={event => setEditName(event.target.value)} /><div className="row"><button className="icon-button" disabled={savingEdit} aria-label="Änderung speichern" title="Speichern"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg></button><button type="button" className="icon-button" disabled={savingEdit} onClick={() => setEditingId(null)} aria-label="Bearbeitung abbrechen" title="Abbrechen">×</button></div></form> : <>
+            <label className={`custom-list-item-label${item.checked ? " is-checked" : ""}`}><input type="checkbox" checked={item.checked} onChange={() => toggleItem(item)} /><span>{item.name}</span></label>
+            <button className="icon-button custom-list-edit-button" onClick={() => startEditing(item)} aria-label={`${item.name} bearbeiten`} title="Eintrag bearbeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-.9L19 8.6 15.4 5 4.9 15.5 4 20Z" /></svg></button>
+            <button className="custom-list-delete" onClick={() => deleteItem(item.id)} aria-label={`${item.name} löschen`} title="Eintrag löschen">×</button>
+          </>}
         </li>)}</ul> : <div className="admin-empty"><strong>Die Liste ist noch leer</strong><span>Füge oben den ersten Eintrag hinzu.</span></div>}
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}><button className="btn secondary" onClick={deleteCheckedItems} disabled={!items.some(item => item.checked) || deletingChecked}>{deletingChecked ? "Wird gelöscht…" : "Alle erledigten löschen"}</button></div>
       </section>

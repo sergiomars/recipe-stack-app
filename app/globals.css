@@ -146,6 +146,9 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .custom-list-item-form { margin-bottom: 17px; }
 .custom-list-items-card { padding: clamp(16px, 3vw, 25px); }
 .custom-list-items li { padding: 10px 0; }
+.custom-list-entry-edit { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.custom-list-entry-edit input { min-width: 0; }
+.custom-list-edit-button { flex: 0 0 30px; }
 .custom-list-item-label { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; color: var(--teal-950); cursor: pointer; font-weight: 550; }
 .custom-list-item-label input { flex: 0 0 19px; width: 19px; height: 19px; margin: 0; accent-color: var(--teal-700); }
 .custom-list-item-label span { overflow-wrap: anywhere; }
