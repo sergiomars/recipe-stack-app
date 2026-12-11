@@ -7,22 +7,26 @@ import type { ShoppingCategory } from "@/lib/shopping-categories";
 import styles from "./HomeDashboard.module.css";
 
 type Recipe = { id: string; title: string };
+const DASHBOARD_LIST_LIMIT = 5;
 type DashboardMeal = { id: string; plan_date: string; meal_type: DashboardMealSlot; recipe: { title: string } | { title: string }[] | null; recipe_id: string };
 type ShoppingCategoryRow = { ingredient_key: string; category: ShoppingCategory };
 const mealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
 const heroDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
 const eventDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function Icon({ name }: { name: "calendar" | "basket" | "book" | "clock" }) {
+type DashboardIcon = "calendar" | "basket" | "book" | "lists" | "clock";
+
+function Icon({ name }: { name: DashboardIcon }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {name === "calendar" && <><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8 3.5v4m8-4v4M4 10h16M8 14h3m2 3h3"/></>}
     {name === "basket" && <><path d="M4 8h16l-1.4 10H5.4L4 8Zm4 0 4-5 4 5M9 12v3m6-3v3"/></>}
     {name === "book" && <><path d="M5 4.75h10.5A3.5 3.5 0 0 1 19 8.25v11H8.5A3.5 3.5 0 0 1 5 15.75v-11Z"/><path d="M5 15.5A3.5 3.5 0 0 1 8.5 12H19M9 8h6"/></>}
+    {name === "lists" && <><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M11 9h4m-4 3h4m-4 3h4M8.5 9h.01m-.01 3h.01m-.01 3h.01"/></>}
     {name === "clock" && <><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 1.7"/></>}
   </svg>;
 }
 
-function CardHeading({ id, title, subtitle, icon }: { id: string; title: string; subtitle: string; icon: "calendar" | "basket" }) {
+function CardHeading({ id, title, subtitle, icon }: { id: string; title: string; subtitle: string; icon: DashboardIcon }) {
   return <header className={styles.cardHeading}>
     <span className={styles.icon}><Icon name={icon} /></span>
     <div><h2 id={id}>{title}</h2><p>{subtitle}</p></div>
@@ -34,7 +38,7 @@ export default async function HomeDashboard({
 }: { supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>; user: User }) {
   const now = new Date();
   const { today, tomorrow, end } = dashboardWeek(now);
-  const [calendar, stack, shopping, catalog, overrides, event] = await Promise.all([
+  const [calendar, stack, shopping, catalog, overrides, event, lists] = await Promise.all([
     supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
       .eq("user_id", user.id).gte("plan_date", today).lt("plan_date", end).order("plan_date"),
     supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
@@ -44,6 +48,8 @@ export default async function HomeDashboard({
     supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", user.id),
     supabase.from("calendar_events").select("title,starts_at").eq("user_id", user.id)
       .gte("starts_at", now.toISOString()).order("starts_at").limit(1).maybeSingle(),
+    supabase.from("custom_lists").select("id,name").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT),
   ]);
 
   const meals = sortDashboardMeals(((calendar.data ?? []) as unknown as DashboardMeal[]).flatMap(row => {
@@ -68,7 +74,8 @@ export default async function HomeDashboard({
   const open = truncated ? exactOpen?.count ?? null : shoppingOverview.open;
   const done = open === null ? null : Math.max(0, total - open);
   const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
-  const nextEvent = !event.error ? event.data : null;
+  const nextEvent = event.data;
+  const recentLists = lists.data ?? [];
   function dayLabel(date: string) {
     if (date === today) return "Heute";
     if (date === tomorrow) return "Morgen";
@@ -80,7 +87,7 @@ export default async function HomeDashboard({
       <div className={styles.introContent}>
         <time className={styles.kicker} dateTime={today}>{heroDateFormat.format(now)}</time>
         <h1>{firstName ? `Hallo, ${firstName}!` : "Willkommen daheim!"}</h1>
-        <p>Deine Menüs und dein Einkauf auf einen Blick.</p>
+        <p>Menüs, Einkauf, Listen und Kalender auf einen Blick.</p>
       </div>
       <Link className={styles.heroLink} href="/recipes"><Icon name="book" /> Rezepte entdecken <span aria-hidden="true">↗</span></Link>
     </header>
@@ -129,12 +136,31 @@ export default async function HomeDashboard({
           </>}
         <footer className={styles.cardFooter}><Link className={styles.textLink} href="/shopping">Zur Einkaufsliste <span aria-hidden="true">→</span></Link></footer>
       </section>
-    </div>
 
-    {nextEvent && <section className={styles.event} aria-label="Nächster Termin">
-      <span className={styles.icon}><Icon name="clock" /></span>
-      <div className={styles.eventCopy}><h2>Nächster Termin</h2><p>{nextEvent.title} <span>· <time dateTime={nextEvent.starts_at}>{eventDateFormat.format(new Date(nextEvent.starts_at))}</time></span></p></div>
-      <Link className={styles.textLink} href="/calendar">Kalender <span aria-hidden="true">→</span></Link>
-    </section>}
+      <section className={styles.card} aria-labelledby="dashboard-lists-title">
+        <CardHeading id="dashboard-lists-title" title="Deine Listen" subtitle="Zuletzt erstellt" icon="lists" />
+        {lists.error ? <p className={styles.empty}>Die Listen konnten gerade nicht geladen werden.</p>
+          : recentLists.length ? <ul className={styles.listLinks}>{recentLists.map(list =>
+            <li key={list.id}><Link href={`/lists/${list.id}`} prefetch={false}>
+              <span>{list.name}</span><span aria-hidden="true">→</span>
+            </Link></li>
+          )}</ul> : <p className={styles.empty}>Du hast noch keine Listen.</p>}
+        <footer className={styles.cardFooter}>
+          <Link className={styles.textLink} href="/lists">{!lists.error && !recentLists.length ? "Liste erstellen" : "Alle Listen"} <span aria-hidden="true">→</span></Link>
+        </footer>
+      </section>
+
+      <section className={styles.card} aria-labelledby="dashboard-calendar-title">
+        <CardHeading id="dashboard-calendar-title" title="Kalender" subtitle="Deine anstehenden Termine" icon="clock" />
+        {event.error ? <p className={styles.empty}>Termine konnten gerade nicht geladen werden.</p>
+          : nextEvent ? <div className={styles.appointment}>
+            <div><span>Nächster Termin</span><h3>{nextEvent.title}</h3></div>
+            <time dateTime={nextEvent.starts_at}>{eventDateFormat.format(new Date(nextEvent.starts_at))}</time>
+          </div> : <p className={styles.empty}>Keine anstehenden Termine.</p>}
+        <footer className={styles.cardFooter}>
+          <Link className={styles.textLink} href="/calendar">Kalender öffnen <span aria-hidden="true">→</span></Link>
+        </footer>
+      </section>
+    </div>
   </main>;
 }
