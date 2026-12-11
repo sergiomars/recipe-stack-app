@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import type { createSupabaseServerClient } from "@/lib/supabase-server";
 import { relationArray } from "@/lib/relations";
-import { DASHBOARD_TIME_ZONE, dashboardMealSlots, dashboardDates, dashboardMenuRows, makeShoppingOverview, type DashboardMealSlot } from "@/lib/home-dashboard";
+import { calendarDurationLabel } from "@/lib/calendar-format";
+import { DASHBOARD_AGENDA_LIMIT, DASHBOARD_TIME_ZONE, dashboardAgendaPreview, dashboardDateKey, dashboardMealSlots, dashboardDates, dashboardMenuRows, makeShoppingOverview, sortDashboardMeals, type DashboardMealSlot } from "@/lib/home-dashboard";
 import type { ShoppingCategory } from "@/lib/shopping-categories";
 import styles from "./HomeDashboard.module.css";
 
@@ -10,13 +11,13 @@ type Recipe = { id: string; title: string };
 const DASHBOARD_LIST_LIMIT = 5;
 const DASHBOARD_MENU_LIMIT = 8;
 const MENU_CALENDAR_LOOKAHEAD_LIMIT = 90;
-type DashboardMeal = { plan_date: string; meal_type: DashboardMealSlot; recipe: { title: string } | { title: string }[] | null; recipe_id: string };
+type DashboardMeal = { id: string; plan_date: string; meal_type: DashboardMealSlot; recipe: { title: string } | { title: string }[] | null; recipe_id: string };
 type ShoppingCategoryRow = { ingredient_key: string; category: ShoppingCategory };
 const mealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
 const shortMealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, day: "numeric", month: "short" });
 const fullMealDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const heroDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
-const eventDateFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const eventTimeFormat = new Intl.DateTimeFormat("de-CH", { timeZone: DASHBOARD_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 
 type DashboardIcon = "calendar" | "basket" | "book" | "lists" | "clock";
 
@@ -42,16 +43,16 @@ export default async function HomeDashboard({
 }: { supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>; user: User }) {
   const now = new Date();
   const { today, tomorrow } = dashboardDates(now);
-  const [calendar, stack, shopping, catalog, overrides, event, lists] = await Promise.all([
-    supabase.from("calendar_meals").select("plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
+  const [calendar, stack, shopping, catalog, overrides, events, lists] = await Promise.all([
+    supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
       .eq("user_id", user.id).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT),
     supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
       .eq("user_id", user.id).order("position").order("id").limit(DASHBOARD_MENU_LIMIT),
     supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", user.id).limit(1000),
     supabase.from("shopping_ingredient_categories").select("ingredient_key,category"),
     supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", user.id),
-    supabase.from("calendar_events").select("title,starts_at").eq("user_id", user.id)
-      .gte("starts_at", now.toISOString()).order("starts_at").limit(1).maybeSingle(),
+    supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", user.id)
+      .gte("starts_at", now.toISOString()).order("starts_at").order("id").limit(DASHBOARD_AGENDA_LIMIT),
     supabase.from("custom_lists").select("id,name").eq("user_id", user.id)
       .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT),
   ]);
@@ -77,7 +78,7 @@ export default async function HomeDashboard({
   const open = truncated ? exactOpen?.count ?? null : shoppingOverview.open;
   const done = open === null ? null : Math.max(0, total - open);
   const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
-  const nextEvent = event.data;
+  const agenda = dashboardAgendaPreview(events.data ?? [], sortDashboardMeals(assignments));
   const recentLists = lists.data ?? [];
   function dayLabel(date: string) {
     const day = new Date(date + "T12:00:00Z");
@@ -149,14 +150,30 @@ export default async function HomeDashboard({
       </section>
 
       <section className={styles.card} aria-labelledby="dashboard-calendar-title">
-        <CardHeading id="dashboard-calendar-title" title="Kalender" subtitle="Deine anstehenden Termine" icon="clock" />
-        {event.error ? <p className={styles.empty}>Termine konnten gerade nicht geladen werden.</p>
-          : nextEvent ? <div className={styles.appointment}>
-            <div><span>Nächster Termin</span><h3>{nextEvent.title}</h3></div>
-            <time dateTime={nextEvent.starts_at}>{eventDateFormat.format(new Date(nextEvent.starts_at))}</time>
-          </div> : <p className={styles.empty}>Keine anstehenden Termine.</p>}
+        <CardHeading id="dashboard-calendar-title" title="Kalender" subtitle="Nächste Termine & Menüs" icon="clock" />
+        <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-events-title">
+          <h3 id="dashboard-calendar-events-title">Nächste Termine</h3>
+          {events.error ? <p className={styles.empty}>Termine konnten gerade nicht geladen werden.</p>
+            : agenda.events.length ? <ul className={styles.agendaRows}>{agenda.events.map(event => {
+              const startsAt = new Date(event.starts_at);
+              return <li key={event.id}>
+                <time dateTime={event.starts_at}>{dayLabel(dashboardDateKey(startsAt))}<small>{eventTimeFormat.format(startsAt)}</small></time>
+                <div><strong>{event.title}</strong><small>{calendarDurationLabel(event.duration_minutes)}</small></div>
+              </li>;
+            })}</ul> : <p className={styles.empty}>Keine anstehenden Termine.</p>}
+        </section>
+        <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-meals-title">
+          <h3 id="dashboard-calendar-meals-title">Geplante Menüs</h3>
+          {calendar.error ? <p className={styles.empty}>Kalendermenüs konnten gerade nicht geladen werden.</p>
+            : agenda.meals.length ? <ul className={styles.agendaRows}>{agenda.meals.map(meal =>
+              <li key={meal.id}>
+                <time dateTime={meal.plan_date}>{dayLabel(meal.plan_date)}<small>{dashboardMealSlots[meal.meal_type]}</small></time>
+                <Link href={`/recipes/${meal.recipe_id}`} prefetch={false}>{meal.recipe.title}</Link>
+              </li>
+            )}</ul> : <p className={styles.empty}>Keine Menüs im Kalender geplant.</p>}
+        </section>
         <footer className={styles.cardFooter}>
-          <Link className={styles.textLink} href="/calendar">Kalender öffnen <span aria-hidden="true">→</span></Link>
+          <Link className={styles.textLink} href="/calendar?view=upcoming">Alle Termine & Menüs <span aria-hidden="true">→</span></Link>
         </footer>
       </section>
     </div>

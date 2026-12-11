@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dashboardDates, dashboardMenuRows, makeShoppingOverview, sortDashboardMeals } from "../lib/home-dashboard";
+import { dashboardAgendaPreview, dashboardDates, dashboardMenuRows, makeShoppingOverview, sortDashboardMeals } from "../lib/home-dashboard";
 
 test("dashboard uses the Swiss date even around midnight and daylight saving", () => {
   assert.deepEqual(dashboardDates(new Date("2026-03-28T23:30:00Z")), {
@@ -44,4 +44,18 @@ test("renders one row per recipe, shows its earliest upcoming date and keeps uns
   ]);
   assert.deepEqual(dashboardMenuRows([], [], 8), []);
   assert.equal(dashboardMenuRows([...upcoming], [], 1).length, 1);
+});
+
+test("agenda caps both sections together at ten and uses spare places", () => {
+  const events = Array.from({ length: 12 }, (_, i) => "event-" + i);
+  const meals = Array.from({ length: 12 }, (_, i) => "meal-" + i);
+  const full = dashboardAgendaPreview(events, meals);
+  assert.deepEqual(full.events, events.slice(0, 5));
+  assert.deepEqual(full.meals, meals.slice(0, 5));
+  const uneven = dashboardAgendaPreview(events.slice(0, 2), meals);
+  assert.deepEqual(uneven.events, events.slice(0, 2));
+  assert.deepEqual(uneven.meals, meals.slice(0, 8));
+  assert.deepEqual(dashboardAgendaPreview([], meals).meals, meals.slice(0, 10));
+  assert.deepEqual(dashboardAgendaPreview(events, []).events, events.slice(0, 10));
+  assert.deepEqual(dashboardAgendaPreview([], []), { events: [], meals: [] });
 });
