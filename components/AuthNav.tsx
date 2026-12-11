@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase";
@@ -22,6 +22,8 @@ export default function AuthNav() {
   const [loaded, setLoaded] = useState(false);
   const supabase = createClient();
   const router = useRouter();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const avatarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -35,7 +37,34 @@ export default function AuthNav() {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
+  useEffect(() => {
+    function dismissOutside(event: Event) {
+      const menu = menuRef.current;
+      if (menu?.open && !event.composedPath().includes(menu)) menu.open = false;
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      const menu = menuRef.current;
+      if (event.key !== "Escape" || event.defaultPrevented || !menu?.open) return;
+      const focusWasInside = menu.contains(document.activeElement);
+      menu.open = false;
+      if (focusWasInside) avatarRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("click", dismissOutside, true);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("click", dismissOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, []);
+
+  function closeMenu() {
+    if (menuRef.current) menuRef.current.open = false;
+  }
+
   async function logout() {
+    closeMenu();
     await supabase.auth.signOut();
     setAccount(null);
     router.replace("/login");
@@ -58,12 +87,12 @@ export default function AuthNav() {
     <Link href="/shopping">Einkauf</Link>
     <Link href="/lists">Listen</Link>
     <Link href="/calendar">Kalender</Link>
-    <details className="account-menu">
-      <summary className="account-avatar" aria-label={`Konto${fullName ? ` von ${fullName}` : ""}`} title={fullName || account.email || "Konto"}>{initials}</summary>
+    <details ref={menuRef} className="account-menu">
+      <summary ref={avatarRef} className="account-avatar" aria-label={`Konto${fullName ? ` von ${fullName}` : ""}`} title={fullName || account.email || "Konto"}>{initials}</summary>
       <div className="account-popover">
         <strong>{fullName || "Dein Konto"}</strong>
         {account.email && <span className="account-email">{account.email}</span>}
-        <Link className="account-profile-link" href="/profile">Profil bearbeiten</Link>
+        <Link className="account-profile-link" href="/profile" onClick={closeMenu}>Profil bearbeiten</Link>
         <button className="account-logout" onClick={logout}>Abmelden</button>
       </div>
     </details>
