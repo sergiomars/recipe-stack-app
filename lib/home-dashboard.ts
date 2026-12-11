@@ -18,13 +18,33 @@ function offsetDateKey(dateKey: string, days: number) {
   return day.toISOString().slice(0, 10);
 }
 
-export function dashboardWeek(now: Date) {
+export function dashboardDates(now: Date) {
   const today = dashboardDateKey(now);
-  return { today, tomorrow: offsetDateKey(today, 1), end: offsetDateKey(today, 7) };
+  return { today, tomorrow: offsetDateKey(today, 1) };
 }
 
 export function sortDashboardMeals<T extends { plan_date: string; meal_type: DashboardMealSlot }>(meals: T[]) {
   return [...meals].sort((a, b) => a.plan_date.localeCompare(b.plan_date) || mealOrder[a.meal_type] - mealOrder[b.meal_type]);
+}
+
+type MenuRecipe = { id: string; title: string };
+type MenuAssignment = { recipe_id: string; recipe: { title: string }; plan_date: string; meal_type: DashboardMealSlot };
+
+export function dashboardMenuRows(assignments: MenuAssignment[], saved: MenuRecipe[], limit: number) {
+  const menus = new Map<string, MenuRecipe & { scheduled?: Pick<MenuAssignment, "plan_date" | "meal_type"> }>();
+  for (const meal of sortDashboardMeals(assignments)) {
+    if (!menus.has(meal.recipe_id)) {
+      menus.set(meal.recipe_id, {
+        id: meal.recipe_id,
+        title: meal.recipe.title,
+        scheduled: { plan_date: meal.plan_date, meal_type: meal.meal_type },
+      });
+    }
+  }
+  for (const recipe of saved) {
+    if (!menus.has(recipe.id)) menus.set(recipe.id, recipe);
+  }
+  return [...menus.values()].slice(0, limit);
 }
 
 export function makeShoppingOverview(
