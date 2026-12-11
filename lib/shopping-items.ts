@@ -1,4 +1,28 @@
 import { createClient } from "@/lib/supabase";
+import type { RecentShoppingIngredient } from "./shopping-ingredient-suggestions";
+
+const HISTORY_LIMIT = 100;
+const HISTORY_TIMEOUT_MS = 2_000;
+
+export async function recentShoppingIngredients(
+  supabase: ReturnType<typeof createClient>,
+  addedNames: string[] = [],
+): Promise<RecentShoppingIngredient[] | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), HISTORY_TIMEOUT_MS);
+  try {
+    const { data, error } = await supabase.rpc("recent_shopping_ingredients", {
+      p_added_names: addedNames,
+    }).abortSignal(controller.signal);
+    if (error) return null;
+    return data ?? [];
+  } catch {
+    // History is optional; do not retry or report a successful add as failed.
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export type ShoppingEntry = {
   name: string;
@@ -38,11 +62,13 @@ function combineAmounts(left: string | null, right: string | null) {
 }
 
 export async function addShoppingItems(entries: ShoppingEntry[]) {
+  const addedNames: string[] = [];
   const groups = new Map<string, ShoppingEntry>();
   let merged = 0;
   for (const entry of entries) {
     const name = entry.name.trim();
     if (!name) continue;
+    addedNames.push(name.replace(/\s+/g, " ").normalize("NFC"));
     const unit = entry.unit?.trim() || null;
     const normalized = { ...entry, name, unit, amount: entry.amount == null ? null : String(entry.amount).trim() || null };
     const key = itemKey(name, unit);
@@ -56,7 +82,7 @@ export async function addShoppingItems(entries: ShoppingEntry[]) {
     }
   }
 
-  if (!groups.size) return { added: 0, merged: 0 };
+  if (!groups.size) return { added: 0, merged: 0, recentIngredients: null };
   const supabase = createClient();
   const { data: current, error: readError } = await supabase
     .from("shopping_items")
@@ -99,5 +125,7 @@ export async function addShoppingItems(entries: ShoppingEntry[]) {
     const { error: insertError } = await supabase.from("shopping_items").insert(inserts);
     if (insertError) throw new Error(insertError.message);
   }
-  return { added: inserts.length, merged };
+  // One bounded request per successful add action, even when adding a whole menu.
+  const recentIngredients = await recentShoppingIngredients(supabase, addedNames.slice(-HISTORY_LIMIT));
+  return { added: inserts.length, merged, recentIngredients };
 }

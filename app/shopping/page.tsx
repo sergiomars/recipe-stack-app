@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import AuthGate from "@/components/AuthGate";
 import { showToast } from "@/lib/toast";
-import { addShoppingItems } from "@/lib/shopping-items";
+import { addShoppingItems, recentShoppingIngredients as loadRecentShoppingIngredients } from "@/lib/shopping-items";
+import { matchShoppingIngredients, shoppingIngredientKey as ingredientKey, type RecentShoppingIngredient } from "@/lib/shopping-ingredient-suggestions";
 import { compareAlphabetically } from "@/lib/alphabetical";
 
 type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean };
@@ -45,7 +46,6 @@ function removeFromQueue(userId: string, itemId?: number) {
   writeQueue(userId, readQueue(userId).filter(item => item.id !== itemId));
 }
 function normalize(name: string) { return name.trim().replace(/\s+/g, " ").toLocaleLowerCase("de-CH"); }
-function ingredientKey(name: string) { return normalize(name).normalize("NFC"); }
 const shoppingCategories: { id: ShoppingCategory; label: string }[] = [
   { id: "dairy", label: "Milchprodukte" },
   { id: "meat", label: "Fleisch" },
@@ -63,6 +63,7 @@ export default function Shopping() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [favoriteNames, setFavoriteNames] = useState<Set<string>>(new Set());
   const [favoriteIngredientOptions, setFavoriteIngredientOptions] = useState<string[]>([]);
+  const [recentIngredients, setRecentIngredients] = useState<RecentShoppingIngredient[]>([]);
   const [defaultIngredientOptions, setDefaultIngredientOptions] = useState<string[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Record<string, string>>({});
   const [defaultIngredientCategories, setDefaultIngredientCategories] = useState<Record<string, ShoppingCategory>>({});
@@ -76,6 +77,8 @@ export default function Shopping() {
   const [deletingChecked, setDeletingChecked] = useState(false);
   const supabase = useMemo(() => createClient(), []);
   const syncing = useRef(false);
+  const recentVersion = useRef(0);
+  const adding = useRef(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -141,15 +144,33 @@ export default function Shopping() {
     return () => window.removeEventListener("online", onOnline);
   }, [load, syncPending, userId]);
 
+  useEffect(() => {
+    setRecentIngredients([]);
+    if (!userId) return;
+    let active = true;
+    const version = recentVersion.current;
+    void loadRecentShoppingIngredients(supabase).then(recent => {
+      if (recent && active && version === recentVersion.current) setRecentIngredients(recent);
+    });
+    return () => { active = false; };
+  }, [supabase, userId]);
+
   async function add() {
-    if (!name.trim()) return;
+    if (!name.trim() || adding.current) return;
+    adding.current = true;
     try {
       const result = await addShoppingItems([{ name: name.trim() }]);
+      if (result.recentIngredients) {
+        recentVersion.current++;
+        setRecentIngredients(result.recentIngredients);
+      }
       setName("");
       showToast(result.merged ? "Eintrag mit vorhandenem Einkauf zusammengeführt." : "Eintrag zur Einkaufsliste hinzugefügt.");
       await load();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Eintrag konnte nicht hinzugefügt werden.", "error");
+    } finally {
+      adding.current = false;
     }
   }
 
@@ -309,14 +330,10 @@ export default function Shopping() {
     ...category,
     items: items.filter(item => categoryFor(item.name) === category.id).sort((a, b) => Number(a.checked) - Number(b.checked) || compareAlphabetically(a.name, b.name)),
   })).filter(group => group.items.length > 0);
-  const allIngredientSuggestions = [...new Map([...defaultIngredientOptions, ...favoriteIngredientOptions].map(ingredient => [ingredientKey(ingredient), ingredient.trim()])).values()];
-  const matchingSuggestions = name.trim()
-    ? allIngredientSuggestions.filter(ingredient => ingredientKey(ingredient).includes(ingredientKey(name))).sort((a, b) => {
-      const aStarts = ingredientKey(a).startsWith(ingredientKey(name));
-      const bStarts = ingredientKey(b).startsWith(ingredientKey(name));
-      return aStarts === bStarts ? compareAlphabetically(a, b) : aStarts ? -1 : 1;
-    }).slice(0, 10)
-    : [];
+  const matchingSuggestions = useMemo(
+    () => matchShoppingIngredients(name, defaultIngredientOptions, favoriteIngredientOptions, recentIngredients),
+    [name, defaultIngredientOptions, favoriteIngredientOptions, recentIngredients],
+  );
 
   return <AuthGate><main className="container">
     <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
