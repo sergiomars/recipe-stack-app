@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { calendarDurationLabel } from "@/lib/calendar-format";
-import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AuthGate from "@/components/AuthGate";
+import FormDialog from "@/components/FormDialog";
 import { createClient } from "@/lib/supabase";
 import { relationArray } from "@/lib/relations";
 import { compareAlphabetically } from "@/lib/alphabetical";
@@ -78,6 +79,7 @@ function CalendarContent() {
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEvent[]>([]);
   const [upcomingMeals, setUpcomingMeals] = useState<CalendarMeal[]>([]);
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
+  const eventTriggerRef = useRef<HTMLButtonElement>(null);
   const [eventTitle, setEventTitle] = useState("");
   const [eventDateTime, setEventDateTime] = useState(() => toLocalDateTimeValue(new Date()));
   const [eventDuration, setEventDuration] = useState("60");
@@ -127,16 +129,8 @@ function CalendarContent() {
   useEffect(() => { if (userId) void loadWeek(); }, [loadWeek, userId]);
   useEffect(() => { if (userId && view === "upcoming") void loadUpcoming(); }, [loadUpcoming, userId, view]);
 
-  useEffect(() => {
-    if (!eventDialogOpen) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setEventDialogOpen(false);
-    }
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [eventDialogOpen]);
-
-  function openEventDialog(day: string, hour: number) {
+  function openEventDialog(day: string, hour: number, trigger: HTMLButtonElement) {
+    eventTriggerRef.current = trigger;
     setEventDateTime(`${day}T${String(hour).padStart(2, "0")}:00`);
     setEventTitle("");
     setEventDialogOpen(true);
@@ -210,7 +204,7 @@ function CalendarContent() {
             </div>;
           })}</div>
           <div className="calendar-timeline" aria-label={`Termine am ${key}`}>
-            {hours.map(hour => <button type="button" className="calendar-time-slot" key={hour} onClick={() => openEventDialog(key, hour)} aria-label={`Termin am ${key} um ${String(hour).padStart(2, "0")}:00 eintragen`}>
+            {hours.map(hour => <button type="button" className="calendar-time-slot" key={hour} onClick={event => openEventDialog(key, hour, event.currentTarget)} aria-label={`Termin am ${key} um ${String(hour).padStart(2, "0")}:00 eintragen`}>
               <time>{String(hour).padStart(2, "0")}:00</time><span aria-hidden="true">+</span>
             </button>)}
             <div className="calendar-events-overlay">{timedEvents.map(({ event, startMinute, lane, laneCount }) => {
@@ -237,16 +231,13 @@ function CalendarContent() {
         {upcomingMeals.length ? <ul className="list upcoming-calendar-list">{upcomingMeals.map(meal => <li key={meal.id}><time><strong>{new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${meal.plan_date}T12:00:00`))}</strong><span>{mealTypes.find(type => type.id === meal.meal_type)?.label}</span></time><div><strong>{meal.recipeTitle}</strong><small>{mealTypes.find(type => type.id === meal.meal_type)?.label}</small></div></li>)}</ul> : <div className="admin-empty"><strong>Keine Menüs geplant</strong><span>Plane Mahlzeiten im Kalender oder füge Rezepte zu deinen Menüs hinzu.</span></div>}
       </article>
     </section>}
-    {eventDialogOpen && <div className="calendar-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setEventDialogOpen(false); }}>
-      <section className="calendar-event-dialog" role="dialog" aria-modal="true" aria-labelledby="calendar-event-dialog-title">
-        <div className="calendar-dialog-heading"><div><span className="eyebrow">KALENDEREINTRAG</span><h2 id="calendar-event-dialog-title">Termin eintragen</h2></div><button className="icon-button" type="button" onClick={() => setEventDialogOpen(false)} aria-label="Schliessen">×</button></div>
+    {eventDialogOpen && <FormDialog eyebrow="KALENDEREINTRAG" title="Termin eintragen" busy={busy} returnFocusRef={eventTriggerRef} onClose={() => setEventDialogOpen(false)}>
         <form className="calendar-dialog-form" onSubmit={addEvent}>
-          <label><span>Titel</span><input autoFocus required maxLength={120} placeholder="Was steht an?" value={eventTitle} onChange={event => setEventTitle(event.target.value)} /></label>
+          <label><span>Titel</span><input required maxLength={120} placeholder="Was steht an?" value={eventTitle} onChange={event => setEventTitle(event.target.value)} /></label>
           <label><span>Datum und Uhrzeit</span><input type="datetime-local" required value={eventDateTime} onChange={event => setEventDateTime(event.target.value)} /></label>
           <label><span>Dauer in Minuten</span><input type="number" min="1" max="1440" required value={eventDuration} onChange={event => setEventDuration(event.target.value)} /></label>
-          <div className="calendar-dialog-actions"><button className="btn secondary" type="button" onClick={() => setEventDialogOpen(false)}>Abbrechen</button><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Eintrag speichern"}</button></div>
+          <div className="calendar-dialog-actions"><button className="btn secondary" type="button" disabled={busy} onClick={() => setEventDialogOpen(false)}>Abbrechen</button><button className="btn" disabled={busy}>{busy ? "Speichere…" : "Eintrag speichern"}</button></div>
         </form>
-      </section>
-    </div>}
+    </FormDialog>}
   </main></AuthGate>;
 }
