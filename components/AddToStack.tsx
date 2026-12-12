@@ -1,12 +1,14 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import FormDialog from "@/components/FormDialog";
 import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
 import { RECIPE_BASE_SERVINGS } from "@/lib/recipe-portions";
 
 export default function AddToStack({ recipeId }: { recipeId: string }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [servings, setServings] = useState(String(RECIPE_BASE_SERVINGS));
   const [busy, setBusy] = useState(false);
 
@@ -35,16 +37,13 @@ export default function AddToStack({ recipeId }: { recipeId: string }) {
   }
 
   return <>
-    <button className="btn" onClick={() => setOpen(true)}>+ Einplanen</button>
-    {open && <div className="calendar-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
-      <section className="calendar-event-dialog" role="dialog" aria-modal="true" aria-labelledby="add-to-stack-title">
-        <div className="calendar-dialog-heading"><div><span className="eyebrow">DEIN MENÜ</span><h2 id="add-to-stack-title">Rezept einplanen</h2></div><button className="icon-button" type="button" onClick={() => setOpen(false)} disabled={busy} aria-label="Schliessen">×</button></div>
+    <button ref={triggerRef} className="btn" onClick={() => setOpen(true)}>+ Einplanen</button>
+    {open && <FormDialog eyebrow="DEIN MENÜ" title="Rezept einplanen" busy={busy} returnFocusRef={triggerRef} onClose={() => setOpen(false)}>
         <p className="muted">Das Rezept ist auf 4 Personen ausgelegt. Für dein Menü kannst du die Menge anpassen.</p>
         <form className="calendar-dialog-form" onSubmit={add}>
-          <label><span>Personen im Menü</span><input autoFocus type="number" min="1" max="99" step="1" required value={servings} onChange={event => setServings(event.target.value)} /></label>
+          <label><span>Personen im Menü</span><input type="number" min="1" max="99" step="1" required value={servings} onChange={event => setServings(event.target.value)} /></label>
           <div className="calendar-dialog-actions"><button className="btn secondary" type="button" onClick={() => setOpen(false)} disabled={busy}>Abbrechen</button><button className="btn" disabled={busy}>{busy ? "Wird eingeplant…" : "Zum Menü hinzufügen"}</button></div>
         </form>
-      </section>
-    </div>}
+    </FormDialog>}
   </>;
 }
