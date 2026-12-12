@@ -7,6 +7,7 @@ import AuthGate from "@/components/AuthGate";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems, recentShoppingIngredients as loadRecentShoppingIngredients } from "@/lib/shopping-items";
 import { matchShoppingIngredients, shoppingIngredientKey as ingredientKey, type RecentShoppingIngredient } from "@/lib/shopping-ingredient-suggestions";
+import { parseShoppingInput, shoppingAmountValue, shoppingQuantity, stepShoppingAmount } from "@/lib/shopping-quantity";
 import { compareAlphabetically } from "@/lib/alphabetical";
 
 import { shoppingCategories, shoppingCategoryFor, type ShoppingCategory } from "@/lib/shopping-categories";
@@ -153,7 +154,7 @@ export default function Shopping() {
     if (!name.trim() || adding.current) return;
     adding.current = true;
     try {
-      const result = await addShoppingItems([{ name: name.trim() }]);
+      const result = await addShoppingItems([parseShoppingInput(name)]);
       if (result.recentIngredients) {
         recentVersion.current++;
         setRecentIngredients(result.recentIngredients);
@@ -192,8 +193,8 @@ export default function Shopping() {
 
   async function updateItem(item: Item, changes: Partial<Pick<Item, "name" | "amount" | "unit">>) {
     if (updatingId !== null) return;
-    const previous = item;
-    const updated = { ...item, ...changes };
+    const previous = items.find(entry => entry.id === item.id) ?? item;
+    const updated = { ...previous, ...changes };
     setUpdatingId(item.id);
     setItems(current => current.map(entry => entry.id === item.id ? updated : entry).sort((a, b) => compareAlphabetically(a.name, b.name)));
     const { error } = await supabase.from("shopping_items").update(changes).eq("id", item.id);
@@ -206,19 +207,19 @@ export default function Shopping() {
   }
 
   async function adjustAmount(item: Item, direction: 1 | -1) {
-    const current = item.amount?.trim() ?? "";
-    if (current && !/^\d+(?:[.,]\d+)?$/.test(current)) {
+    const value = shoppingAmountValue(item.amount);
+    if (item.amount && value === null) {
       showToast("Diese Menge ist nicht numerisch. Bearbeite sie über das Stiftsymbol.", "info");
       return;
     }
-    const value = current ? Number(current.replace(",", ".")) : 0;
-    const decimals = current.includes(".") || current.includes(",") ? current.split(/[.,]/)[1]?.length ?? 1 : 0;
-    const integerDigits = Math.floor(value).toString().length;
-    const step = decimals ? Math.pow(10, -Math.min(decimals, 3)) : Math.pow(10, Math.max(0, integerDigits - 1));
-    if (direction < 0 && value <= 0) return;
-    const next = direction > 0 ? value + (current ? step : 1) : Math.max(0, value - step);
-    const nextAmount = next <= 0 ? null : Number(next.toFixed(3)).toString();
-    await updateItem(item, { amount: nextAmount });
+    if (direction < 0 && (value ?? 0) <= 0) return;
+    const storedItem = items.find(entry => entry.id === item.id);
+    const amount = stepShoppingAmount(item.amount, value ?? 0, direction);
+    await updateItem(item, {
+      amount,
+      ...(storedItem?.name === item.name ? {} : { name: item.name }),
+      ...(storedItem?.unit === item.unit ? {} : { unit: item.unit }),
+    });
   }
 
   async function saveEdit(item: Item) {
@@ -319,9 +320,10 @@ export default function Shopping() {
     }
   }
 
+  const visibleItems = useMemo(() => items.map(item => ({ ...item, ...shoppingQuantity(item) })), [items]);
   const groupedItems = shoppingCategories.map(category => ({
     ...category,
-    items: items.filter(item => categoryFor(item.name) === category.id).sort((a, b) => Number(a.checked) - Number(b.checked) || compareAlphabetically(a.name, b.name)),
+    items: visibleItems.filter(item => categoryFor(item.name) === category.id).sort((a, b) => Number(a.checked) - Number(b.checked) || compareAlphabetically(a.name, b.name)),
   })).filter(group => group.items.length > 0);
   const matchingSuggestions = useMemo(
     () => matchShoppingIngredients(name, defaultIngredientOptions, favoriteIngredientOptions, recentIngredients),
@@ -346,7 +348,7 @@ export default function Shopping() {
         </div>
         <div className="shopping-item-tools">
           <button className={`icon-button shopping-favorite-button${favoriteNames.has(normalize(item.name)) ? " is-active" : ""}`} onClick={() => void toggleFavorite(item)} disabled={favoriteBusyId === item.id} aria-label={favoriteNames.has(normalize(item.name)) ? `${item.name} aus Lieblingszutaten entfernen` : `${item.name} ohne Menge zu Lieblingszutaten hinzufügen`} title={favoriteNames.has(normalize(item.name)) ? "Aus Lieblingszutaten entfernen" : "Ohne Menge zu Lieblingszutaten hinzufügen"}><MiniIcon name="favorite" /></button>
-          <button className="icon-button" onClick={() => adjustAmount(item, -1)} disabled={updatingId === item.id || !item.amount || !/^\d+(?:[.,]\d+)?$/.test(item.amount) || Number(item.amount.replace(",", ".")) <= 0} aria-label={`Menge von ${item.name} verringern`} title="Menge verringern"><MiniIcon name="minus" /></button>
+          <button className="icon-button" onClick={() => adjustAmount(item, -1)} disabled={updatingId === item.id || (shoppingAmountValue(item.amount) ?? 0) <= 0} aria-label={`Menge von ${item.name} verringern`} title="Menge verringern"><MiniIcon name="minus" /></button>
           <button className="icon-button" onClick={() => adjustAmount(item, 1)} disabled={updatingId === item.id} aria-label={`Menge von ${item.name} erhöhen`} title="Menge erhöhen"><MiniIcon name="plus" /></button>
           <button className="icon-button" onClick={() => startEditing(item)} aria-label={`${item.name} bearbeiten`} title="Bearbeiten"><MiniIcon name="edit" /></button>
           <button className="icon-button is-danger" onClick={() => remove(item.id)} aria-label={`${item.name} löschen`} title="Löschen"><MiniIcon name="delete" /></button>
