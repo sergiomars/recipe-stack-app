@@ -1,8 +1,12 @@
+import { shoppingIngredientKey } from "./shopping-ingredient-suggestions";
+
 type Quantity = { name: string; amount: string | null; unit: string | null };
 
 const numberPattern = String.raw`\d+(?:[.,]\d+)?`;
 const unitPattern = String.raw`(?:kg|g|mg|dl|cl|ml|l|tl|el|stk\.?|stück|prise[n]?|packung(?:en)?|päckchen|dose[n]?|bund|becher|flasche[n]?|gramm|kilogramm|liter|milliliter|teelöffel|esslöffel)`;
 const quantityPrefix = new RegExp(`^(${numberPattern})\\s*(${unitPattern})\\s+(\\S.*)$`, "iu");
+const countPrefix = new RegExp(`^(${numberPattern})\\s+(\\S.*)$`, "u");
+const pieceUnit = /^(?:stk\.?|stück)$/iu;
 const numericAmount = new RegExp(`^${numberPattern}$`);
 const amountWithUnit = new RegExp(`^(${numberPattern})\\s*(${unitPattern})$`, "iu");
 
@@ -19,6 +23,22 @@ export function shoppingQuantity({ name, amount, unit }: Quantity): Quantity {
   if (!cleanAmount && !cleanUnit) return parseShoppingInput(name);
   const match = !cleanUnit && cleanAmount ? amountWithUnit.exec(cleanAmount) : null;
   return { name, amount: match ? match[1] : cleanAmount, unit: match ? match[2] : cleanUnit };
+}
+
+// Only split a bare count if the remaining text exactly matches the selected
+// ingredient. This leaves a product name like "7 Up" intact.
+export function shoppingPieceQuantity(entry: Quantity, ingredient: string): Quantity | null {
+  const quantity = shoppingQuantity(entry);
+  const key = shoppingIngredientKey(ingredient);
+  if (shoppingIngredientKey(quantity.name) === key) {
+    if (quantity.unit && !pieceUnit.test(quantity.unit)) return null;
+    if (quantity.amount && shoppingAmountValue(quantity.amount) === null) return null;
+    return { ...quantity, amount: quantity.amount ?? "1" };
+  }
+  const match = !quantity.amount && !quantity.unit ? countPrefix.exec(quantity.name) : null;
+  return match && shoppingIngredientKey(match[2]) === key && shoppingAmountValue(match[1]) !== null
+    ? { name: match[2], amount: match[1], unit: null }
+    : null;
 }
 
 export function shoppingAmountValue(amount: string | null): number | null {
