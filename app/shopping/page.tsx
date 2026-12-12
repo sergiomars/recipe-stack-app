@@ -150,16 +150,17 @@ export default function Shopping() {
     return () => { active = false; };
   }, [supabase, userId]);
 
-  async function add() {
-    if (!name.trim() || adding.current) return;
+  async function add(value: string) {
+    if (!value.trim() || adding.current) return;
     adding.current = true;
+    setSuggestionsOpen(false);
     try {
-      const result = await addShoppingItems([parseShoppingInput(name)]);
+      const result = await addShoppingItems([parseShoppingInput(value)]);
       if (result.recentIngredients) {
         recentVersion.current++;
         setRecentIngredients(result.recentIngredients);
       }
-      setName("");
+      setName(current => current === name ? "" : current);
       showToast(result.merged ? "Eintrag mit vorhandenem Einkauf zusammengeführt." : "Eintrag zur Einkaufsliste hinzugefügt.");
       await load();
     } catch (error) {
@@ -332,9 +333,9 @@ export default function Shopping() {
 
   return <AuthGate><main className="container">
     <div className="row shopping-page-heading" style={{ justifyContent: "space-between" }}><div><h1>Einkaufsliste</h1><p className="muted">Zutaten aus Rezepten oder manuell ergänzte Besorgungen.</p></div><div className="row shopping-page-actions"><Link className="btn secondary" href="/favorite-ingredients">★ Lieblingszutaten</Link><button className="btn secondary" onClick={clearList} disabled={!items.length || clearing}>{clearing ? "Wird geleert…" : "Einkaufsliste leeren"}</button></div></div>
-    <div className="row shopping-add-row"><div className="shopping-add-input-wrapper"><input role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && matchingSuggestions.length > 0} aria-controls="shopping-ingredient-suggestions" value={name} onFocus={() => setSuggestionsOpen(true)} onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)} onChange={event => { setName(event.target.value); setSuggestionsOpen(true); }} placeholder="Manuell hinzufügen…" onKeyDown={event => { if (event.key === "Escape") setSuggestionsOpen(false); if (event.key === "Enter") { event.preventDefault(); setSuggestionsOpen(false); void add(); } }} />
-      {suggestionsOpen && matchingSuggestions.length > 0 && <div className="shopping-ingredient-suggestions" id="shopping-ingredient-suggestions" role="listbox" aria-label="Passende Zutaten">{matchingSuggestions.map(ingredient => <button type="button" role="option" aria-selected="false" key={ingredientKey(ingredient)} onMouseDown={event => event.preventDefault()} onClick={() => { setName(ingredient); setSuggestionsOpen(false); }}>{ingredient}</button>)}</div>}
-    </div><button className="btn" onClick={add}>+ Hinzufügen</button></div>
+    <div className="row shopping-add-row"><div className="shopping-add-input-wrapper"><input role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && matchingSuggestions.length > 0} aria-controls="shopping-ingredient-suggestions" value={name} onFocus={() => setSuggestionsOpen(true)} onBlur={event => { const input = event.currentTarget; window.setTimeout(() => { if (document.activeElement !== input) setSuggestionsOpen(false); }, 120); }} onChange={event => { setName(event.target.value); setSuggestionsOpen(true); }} placeholder="Manuell hinzufügen…" onKeyDown={event => { if (event.key === "Escape") setSuggestionsOpen(false); if (event.key === "Enter") { event.preventDefault(); void add(name); } }} />
+      {suggestionsOpen && matchingSuggestions.length > 0 && <div className="shopping-ingredient-suggestions" id="shopping-ingredient-suggestions" role="listbox" aria-label="Passende Zutaten">{matchingSuggestions.map(ingredient => <button type="button" role="option" aria-selected="false" key={ingredientKey(ingredient)} onMouseDown={event => event.preventDefault()} onClick={() => void add(ingredient)}>{ingredient}</button>)}</div>}
+    </div><button className="btn" onClick={() => void add(name)}>+ Hinzufügen</button></div>
     <div className="space" /><div className="card shopping-items-card">{groupedItems.map(group => <section className="shopping-category-group" key={group.id}>
       <h2 className="shopping-category-heading">{group.label}</h2><ul className="list shopping-items-list">{group.items.map(item => <li key={item.id} className="shopping-item">
       {editingId === item.id ? <>
