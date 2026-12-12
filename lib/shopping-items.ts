@@ -1,4 +1,4 @@
-import { shoppingQuantity } from "./shopping-quantity";
+import { parseShoppingInput, shoppingPieceQuantity, shoppingQuantity } from "./shopping-quantity";
 import { createClient } from "@/lib/supabase";
 import type { RecentShoppingIngredient } from "./shopping-ingredient-suggestions";
 
@@ -42,7 +42,7 @@ type ExistingItem = {
 };
 
 function normalize(value: string | null | undefined) {
-  return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("de-CH");
+  return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("de-CH").normalize("NFC");
 }
 
 function itemKey(name: string, unit: string | null) {
@@ -62,7 +62,18 @@ function combineAmounts(left: string | null, right: string | null) {
   return `${a} + ${b}`;
 }
 
-export async function addShoppingItems(entries: ShoppingEntry[]) {
+export function addShoppingItems(entries: ShoppingEntry[]) {
+  return saveShoppingItems(entries);
+}
+
+export function addShoppingSuggestion(name: string) {
+  const entry = parseShoppingInput(name);
+  return entry.amount === null
+    ? saveShoppingItems([{ ...entry, amount: "1" }], entry.name)
+    : saveShoppingItems([entry]);
+}
+
+async function saveShoppingItems(entries: ShoppingEntry[], pieceSuggestion?: string) {
   const addedNames: string[] = [];
   const groups = new Map<string, ShoppingEntry>();
   let merged = 0;
@@ -92,8 +103,9 @@ export async function addShoppingItems(entries: ShoppingEntry[]) {
 
   const existingByKey = new Map<string, { stored: ExistingItem; quantity: ReturnType<typeof shoppingQuantity> }[]>();
   for (const item of current ?? []) {
-    const quantity = shoppingQuantity(item);
-    const key = itemKey(quantity.name, quantity.unit);
+    const quantity = pieceSuggestion !== undefined ? shoppingPieceQuantity(item, pieceSuggestion) : shoppingQuantity(item);
+    if (!quantity) continue;
+    const key = itemKey(quantity.name, pieceSuggestion !== undefined ? null : quantity.unit);
     existingByKey.set(key, [...(existingByKey.get(key) ?? []), { stored: item, quantity }]);
   }
 
