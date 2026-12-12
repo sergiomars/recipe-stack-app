@@ -1,3 +1,4 @@
+import { shoppingQuantity } from "./shopping-quantity";
 import { createClient } from "@/lib/supabase";
 import type { RecentShoppingIngredient } from "./shopping-ingredient-suggestions";
 
@@ -89,10 +90,11 @@ export async function addShoppingItems(entries: ShoppingEntry[]) {
     .select("id,name,amount,unit,checked,source_recipe_id");
   if (readError) throw new Error(readError.message);
 
-  const existingByKey = new Map<string, ExistingItem[]>();
+  const existingByKey = new Map<string, { stored: ExistingItem; quantity: ReturnType<typeof shoppingQuantity> }[]>();
   for (const item of current ?? []) {
-    const key = itemKey(item.name, item.unit);
-    existingByKey.set(key, [...(existingByKey.get(key) ?? []), item]);
+    const quantity = shoppingQuantity(item);
+    const key = itemKey(quantity.name, quantity.unit);
+    existingByKey.set(key, [...(existingByKey.get(key) ?? []), { stored: item, quantity }]);
   }
 
   const inserts: ShoppingEntry[] = [];
@@ -105,18 +107,20 @@ export async function addShoppingItems(entries: ShoppingEntry[]) {
 
     merged++;
     const [keeper, ...duplicates] = matches;
-    let amount: string | null = keeper.amount;
-    for (const duplicate of duplicates) amount = combineAmounts(amount, duplicate.amount);
+    let amount = keeper.quantity.amount;
+    for (const duplicate of duplicates) amount = combineAmounts(amount, duplicate.quantity.amount);
     amount = combineAmounts(amount, incoming.amount == null ? null : String(incoming.amount));
     const { error: updateError } = await supabase.from("shopping_items").update({
+      ...(keeper.stored.name === keeper.quantity.name ? {} : { name: keeper.quantity.name }),
+      ...(keeper.stored.unit === keeper.quantity.unit ? {} : { unit: keeper.quantity.unit }),
       amount,
       checked: false,
-      source_recipe_id: keeper.source_recipe_id ?? incoming.source_recipe_id ?? null,
-    }).eq("id", keeper.id);
+      source_recipe_id: keeper.stored.source_recipe_id ?? incoming.source_recipe_id ?? null,
+    }).eq("id", keeper.stored.id);
     if (updateError) throw new Error(updateError.message);
 
     if (duplicates.length) {
-      const { error: deleteError } = await supabase.from("shopping_items").delete().in("id", duplicates.map(item => item.id));
+      const { error: deleteError } = await supabase.from("shopping_items").delete().in("id", duplicates.map(item => item.stored.id));
       if (deleteError) throw new Error(deleteError.message);
     }
   }
