@@ -59,3 +59,44 @@ for (const { recipeId, title, name, initial, increased, afterTwoDecreases } of c
     await expect(page.getByRole("checkbox", { name: afterTwoDecreases, exact: true })).toBeVisible();
   });
 }
+
+test("zeigt Einkaufseinträge und Mengenbedienung, bevor Kategorien und Favoriten geladen sind", async ({ page, baseURL }) => {
+  let release = () => {};
+  const lookupsReady = new Promise<void>(resolve => { release = resolve; });
+  const headers = { "access-control-allow-origin": baseURL! };
+  const started = { categories: false, favorites: false };
+  await page.route(/\/rest\/v1\/shopping_ingredient_categories\?/, async route => {
+    started.categories = true;
+    await lookupsReady;
+    await route.fulfill({ headers, json: [{ ingredient_key: "eier", ingredient_name: "Eier", category: "dairy" }] });
+  });
+  await page.route(/\/rest\/v1\/favorite_ingredients\?/, async route => {
+    started.favorites = true;
+    await lookupsReady;
+    await route.fulfill({ headers, json: [{ id: "demo-favorite", name: "Eier" }] });
+  });
+
+  try {
+    await page.goto("/recipes/00000000-0000-4000-8000-000000000101");
+    await page.getByRole("button", { name: "Zutaten einkaufen" }).tap();
+    await expect(page.getByText("Zutaten zur Einkaufsliste hinzugefügt.", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Einkauf", exact: true }).tap();
+    await expect.poll(() => started).toEqual({ categories: true, favorites: true });
+    await expect(page.getByRole("checkbox", { name: "3 Eier", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Kategorie für Eier" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Eier ohne Menge zu Lieblingszutaten hinzufügen" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Menge von Eier erhöhen" }).tap();
+    await expect(page.getByRole("checkbox", { name: "4 Eier", exact: true })).toBeVisible();
+    release();
+
+    await expect(page.getByRole("heading", { name: "Milchprodukte", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Kategorie für Eier" })).toHaveValue("dairy");
+    await expect(page.getByRole("button", { name: "Eier aus Lieblingszutaten entfernen" })).toBeEnabled();
+    await expect(page.getByRole("checkbox", { name: "4 Eier", exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "4 Eier", exact: true })).toBeVisible();
+  } finally {
+    release();
+  }
+});
