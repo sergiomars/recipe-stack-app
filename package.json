@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --import tsx --test \"tests/*.test.ts\"",
+    "test:coverage": "node --import tsx --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"lib/**/*.ts\" --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
@@ -19,6 +21,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "tsx": "4.23.16",
     "typescript": "^5.7.0"
   }
 }
