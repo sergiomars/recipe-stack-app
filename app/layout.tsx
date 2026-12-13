@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ConfirmDialogProvider>
           <ToastProvider>
             <SiteNav />
-            {children}
+            <div className="site-content">{children}</div>
           </ToastProvider>
         </ConfirmDialogProvider>
       </body>

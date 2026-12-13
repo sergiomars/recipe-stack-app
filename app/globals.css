@@ -43,6 +43,8 @@ button { color: inherit; }
 }
 .brand { display: inline-flex; align-items: center; flex: 0 0 auto; }
 .brand img { display: block; width: 192px; height: 48px; }
+.nav-controls { display: flex; align-items: center; gap: 8px; }
+.navlinks > .nav-start, .nav-tab-icon { display: none; }
 .navlinks { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .navlinks > a, .nav-auth {
   border: 0;
@@ -527,16 +529,6 @@ h1, h2, h3 { line-height: 1.2; }
   .calendar-event-form > input, .calendar-event-form label:nth-of-type(1) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  .nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 38px 36px; gap: 6px 10px; padding: 8px 12px; }
-  .brand { grid-column: 1; grid-row: 1; }
-  .brand img { width: 151px; height: 38px; }
-  .navlinks { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; min-width: 0; }
-  .navlinks > a, .nav-auth { padding: 8px 6px; font-size: 11px; white-space: nowrap; }
-  .account-menu { position: absolute; top: 8px; right: 12px; }
-  .login-link { padding: 7px 9px; font-size: 12px; }
-  .login-link svg { width: 17px; height: 17px; }
-  .account-avatar { width: 36px; height: 36px; font-size: 11px; }
-  .account-popover { right: -3px; width: min(240px, calc(100vw - 28px)); }
   .name-fields { grid-template-columns: 1fr; gap: 0; }
   .profile-forms { grid-template-columns: 1fr; }
   .admin-header, .admin-subpage-header { align-items: flex-start; }
@@ -620,4 +612,56 @@ h1, h2, h3 { line-height: 1.2; }
 
 @media (any-pointer: coarse), (max-width: 560px) {
   .shopping-edit-fields input { font-size: 16px; }
+}
+
+@media (max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse) {
+  html {
+    --mobile-nav-inset: env(safe-area-inset-bottom, 0px);
+    --mobile-nav-height: calc(62px + var(--mobile-nav-inset));
+  }
+  html:has(.site-nav) { scroll-padding-bottom: var(--mobile-nav-height); }
+  .site-nav + .site-content { padding-bottom: var(--mobile-nav-height); }
+  .site-nav {
+    position: relative;
+    top: auto;
+    z-index: 40;
+    gap: 12px;
+    min-height: 55px;
+    padding: 8px 14px;
+    backdrop-filter: none;
+  }
+  .site-nav .brand img { width: 151px; height: 38px; }
+  .site-nav .navlinks {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
+    min-height: var(--mobile-nav-height);
+    padding: 5px max(4px, env(safe-area-inset-right, 0px)) calc(5px + var(--mobile-nav-inset)) max(4px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid #cfe9e3;
+    background: #fbfefd;
+    box-shadow: 0 -5px 24px #073f3c14;
+  }
+  .site-nav .navlinks > a {
+    display: flex;
+    min-width: 0;
+    min-height: 50px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 12px;
+    padding: 4px 1px;
+    font-size: 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .site-nav .nav-tab-icon { display: block; width: 23px; height: 23px; flex-shrink: 0; }
+  .site-nav .navlinks > [aria-current="page"] { background: var(--teal-100); color: var(--teal-950); font-weight: 800; }
+  .site-nav .navlinks > a:focus-visible { outline: 2px solid var(--teal-700); outline-offset: -2px; }
+  .site-nav .account-avatar { width: 36px; height: 36px; font-size: 11px; }
+  .site-nav .account-popover { width: min(240px, calc(100vw - 28px)); }
 }
