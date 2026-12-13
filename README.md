@@ -16,6 +16,21 @@ Eine kleine Next.js + Supabase App mit:
 6. `supabase/shopping-ingredient-history.sql` für häufige Zutaten im Einkaufs-Autofill ausführen.
 7. `npm run dev`
 
+## Tests
+
+Mit Node.js 24.24.0 (wie in GitHub Actions) nach `npm ci`:
+
+- `npm test` führt die Tests aus.
+- `npm run test:coverage` zeigt die Abdeckung für den gesamten Ordner `lib/`,
+  inklusive bisher ungetesteter Dateien. Seiten und UI-Komponenten sind nicht
+  Teil dieser Messung.
+
+Die Tests verwenden keine Supabase-Zugangsdaten. Die Einkaufstests verwenden
+einen lokalen HTTP-Testserver. GitHub Actions startet **Daheim unit tests**
+für Pull Requests nach `master` und für Pushes auf `master`, getrennt vom Vercel-Build.
+Damit GitHub bei fehlgeschlagenen Tests den Merge sperrt, muss der Check zusätzlich
+in den Branch-Regeln für `master` verpflichtend sein.
+
 ## Deployment
 
 GitHub Repository erstellen, pushen und in Vercel importieren. Danach die beiden
