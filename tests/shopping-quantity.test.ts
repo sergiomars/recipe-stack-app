@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseShoppingInput, shoppingAmountValue, shoppingQuantity, shoppingPieceQuantity, stepShoppingAmount } from "../lib/shopping-quantity";
+import { recipeShoppingIngredient, storedShoppingQuantity, parseShoppingInput, shoppingAmountValue, shoppingQuantity, shoppingPieceQuantity, stepShoppingAmount } from "../lib/shopping-quantity";
 
 test("splits manually typed quantities into name, amount and recognised unit", () => {
   assert.deepEqual(parseShoppingInput(" 350 g Zucker "), { name: "Zucker", amount: "350", unit: "g" });
@@ -49,4 +49,31 @@ test("keeps weights, nonnumeric amounts and unrelated product names separate", (
   assert.equal(shoppingPieceQuantity({ name: "Avocado", amount: "nach Bedarf", unit: null }, "Avocado"), null);
   assert.equal(shoppingPieceQuantity({ name: "2 Avocadocreme", amount: null, unit: null }, "Avocado"), null);
   assert.deepEqual(shoppingPieceQuantity({ name: "7 Up", amount: null, unit: null }, "7 Up"), { name: "7 Up", amount: "1", unit: null });
+});
+
+test("normalizes unitless recipe counts before scaling or updating the shopping list", () => {
+  const recipe = { name: "3 Eier", amount: null, unit: null };
+  const expected = { name: "Eier", amount: "3", unit: null };
+  assert.deepEqual(recipeShoppingIngredient(recipe, 4, "omeletten"), { ...expected, source_recipe_id: "omeletten" });
+  assert.deepEqual(recipeShoppingIngredient(recipe, 8, "omeletten"), { ...expected, amount: "6", source_recipe_id: "omeletten" });
+  const existing = storedShoppingQuantity({ ...recipe, source_recipe_id: "omeletten" });
+  assert.deepEqual(existing, expected);
+  assert.equal(stepShoppingAmount(existing.amount, shoppingAmountValue(existing.amount)!, 1), "4");
+  assert.deepEqual(storedShoppingQuantity({ ...recipe, amount: "1", source_recipe_id: "omeletten" }), { ...expected, amount: "4" });
+  assert.deepEqual(storedShoppingQuantity(recipe), recipe);
+});
+
+test("recipe imports preserve existing units and continue parsing combined measured quantities", () => {
+  for (const entry of [
+    { name: "Zucker", amount: "350", unit: "g" },
+    { name: "Milch", amount: "0,5", unit: "l" },
+    { name: "Salz", amount: "2", unit: "TL" },
+    { name: "7 Up", amount: "2", unit: null },
+  ]) {
+    assert.deepEqual(recipeShoppingIngredient(entry, 4, "recipe"), { ...entry, source_recipe_id: "recipe" });
+    assert.deepEqual(storedShoppingQuantity({ ...entry, source_recipe_id: "recipe" }), entry);
+  }
+  assert.deepEqual(recipeShoppingIngredient({ name: "350 g Zucker", amount: null, unit: null }, 8, "recipe"), {
+    name: "Zucker", amount: "700", unit: "g", source_recipe_id: "recipe",
+  });
 });

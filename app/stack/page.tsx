@@ -8,7 +8,8 @@ import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
 import { compareAlphabetically } from "@/lib/alphabetical";
-import { RECIPE_BASE_SERVINGS, scaleIngredientAmount } from "@/lib/recipe-portions";
+import { RECIPE_BASE_SERVINGS } from "@/lib/recipe-portions";
+import { recipeShoppingIngredient } from "@/lib/shopping-quantity";
 import AddToShopping from "@/components/AddToShopping";
 
 type Ingredient = { recipe_id: string; name: string; amount: string | null; unit: string | null };
@@ -26,7 +27,8 @@ function mealDateLabel(date: string) {
   return new Intl.DateTimeFormat("de-CH", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00`));
 }
 function ingredientAmount(ingredient: Ingredient, servings: number) {
-  return [scaleIngredientAmount(ingredient.amount, servings), ingredient.unit, ingredient.name].filter(Boolean).join(" ");
+  const { amount, unit, name } = recipeShoppingIngredient(ingredient, servings, ingredient.recipe_id);
+  return [amount, unit, name].filter(Boolean).join(" ");
 }
 
 export default function Stack() {
@@ -83,12 +85,9 @@ export default function Stack() {
   async function addStackToShopping() {
     if (!items.length) { showToast("Plane zuerst Rezepte in deinen Menüs ein.", "info"); return; }
     setBusy(true);
-    const entries = items.flatMap(item => item.recipe.ingredients.map(ingredient => ({
-      name: ingredient.name,
-      amount: scaleIngredientAmount(ingredient.amount, item.servings),
-      unit: ingredient.unit,
-      source_recipe_id: item.recipe.id,
-    })));
+    const entries = items.flatMap(item => item.recipe.ingredients.map(ingredient =>
+      recipeShoppingIngredient(ingredient, item.servings, item.recipe.id),
+    ));
     if (!entries.length) { showToast("Für die geplanten Rezepte sind keine Zutaten hinterlegt.", "info"); setBusy(false); return; }
     try {
       const result = await addShoppingItems(entries);
