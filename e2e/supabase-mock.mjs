@@ -1,0 +1,92 @@
+import { createServer } from "node:http";
+
+const recipes = {
+  "00000000-0000-4000-8000-000000000101": {
+    title: "Omeletten",
+    ingredient: { name: "3 Eier", amount: null, unit: null },
+  },
+  "00000000-0000-4000-8000-000000000102": {
+    title: "Zitronenkuchen",
+    ingredient: { name: "Zucker", amount: "350", unit: "g" },
+  },
+};
+const user = {
+  id: "00000000-0000-4000-8000-000000000111",
+  email: "playwright@example.test",
+  aud: "authenticated",
+  role: "authenticated",
+  user_metadata: {},
+  app_metadata: {},
+  created_at: "2026-01-01T00:00:00.000Z",
+};
+const emptyTables = new Set([
+  "recipe_favorites", "recipe_hidden_by_users", "recipe_category_links", "recipe_steps",
+  "favorite_ingredients", "shopping_ingredient_categories", "shopping_ingredient_category_overrides",
+]);
+let rows = [];
+let nextId = 1;
+
+async function body(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, "http://127.0.0.1:3121");
+  const { pathname, searchParams } = url;
+  const method = req.method;
+  res.setHeader("access-control-allow-origin", "http://127.0.0.1:3120");
+  res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
+  res.setHeader("access-control-allow-headers", req.headers["access-control-request-headers"] ?? "*");
+
+  function json(data, status = 200) {
+    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(data));
+  }
+  function noContent() { res.writeHead(204).end(); }
+
+  try {
+    if (method === "OPTIONS") return noContent();
+    if (method === "GET" && pathname === "/health") return json({ ready: true });
+    if (method === "POST" && pathname === "/__test/reset") {
+      rows = [];
+      nextId = 1;
+      return noContent();
+    }
+    if (method === "GET" && pathname === "/auth/v1/user") return json(user);
+    if (method === "POST" && pathname === "/rest/v1/rpc/recent_shopping_ingredients") return json([]);
+
+    const table = pathname.startsWith("/rest/v1/") ? pathname.slice("/rest/v1/".length) : "";
+    if (method === "GET" && emptyTables.has(table)) return json([]);
+    if (method === "GET" && table === "recipes") {
+      const id = searchParams.get("id")?.slice(3);
+      const recipe = recipes[id];
+      return recipe
+        ? json({ id, title: recipe.title, description: "Playwright-Testrezept", created_by: null })
+        : json({ message: "Unbekanntes Rezept" }, 404);
+    }
+    if (method === "GET" && table === "recipe_ingredients") {
+      const id = searchParams.get("recipe_id")?.slice(3);
+      return recipes[id] ? json([{ id: 1, ...recipes[id].ingredient }]) : json([], 200);
+    }
+    if (table === "shopping_items") {
+      if (method === "GET") return json(rows);
+      if (method === "POST") {
+        const entries = await body(req);
+        if (!Array.isArray(entries)) return json({ message: "Zutatenliste erwartet" }, 400);
+        rows.push(...entries.map(entry => ({ ...entry, id: nextId++, checked: false, created_at: new Date().toISOString() })));
+        return noContent();
+      }
+      if (method === "PATCH") {
+        const id = searchParams.get("id")?.slice(3);
+        const row = rows.find(entry => String(entry.id) === id);
+        if (!row) return json({ message: "Unbekannter Einkaufseintrag" }, 404);
+        Object.assign(row, await body(req));
+        return noContent();
+      }
+    }
+    return json({ message: "Nicht simulierter Pfad: " + method + " " + pathname }, 404);
+  } catch {
+    return json({ message: "Ungültige Testanfrage" }, 400);
+  }
+}).listen(3121, "127.0.0.1");

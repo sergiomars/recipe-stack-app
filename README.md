@@ -26,10 +26,17 @@ Mit Node.js 24.24.0 (wie in GitHub Actions) nach `npm ci`:
   Teil dieser Messung.
 
 Die Tests verwenden keine Supabase-Zugangsdaten. Die Einkaufstests verwenden
-einen lokalen HTTP-Testserver. GitHub Actions startet **Daheim unit tests**
-für Pull Requests nach `master` und für Pushes auf `master`, getrennt vom Vercel-Build.
-Damit GitHub bei fehlgeschlagenen Tests den Merge sperrt, muss der Check zusätzlich
-in den Branch-Regeln für `master` verpflichtend sein.
+einen lokalen HTTP-Testserver.
+
+Für den mobilen Browsertest zuerst `npx playwright install --only-shell chromium` ausführen,
+danach `npm run test:e2e`. Playwright startet einen Produktionsbuild von Next.js
+und einen lokalen Supabase-Nachbau. Die Tests importieren Eier und Zucker über
+die Rezeptseite, ändern die Mengen mit Plus/Minus und prüfen die Anzeige nach
+dem Neuladen. Es werden keine Produktionsdaten verwendet.
+
+Der GitHub-Pflichtcheck **Daheim unit tests** führt beide Test-Suiten bei Pull
+Requests nach `master` und bei Pushes auf `master` aus, getrennt vom Vercel-Build.
+Der Check behält seinen Namen, damit die bestehende Branch-Regel weiter greift.
 
 ## Deployment
 
