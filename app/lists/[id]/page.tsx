@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import AuthGate from "@/components/AuthGate";
 import { createClient } from "@/lib/supabase";
@@ -14,6 +14,10 @@ export default function CustomListDetailPage() {
   const params = useParams<{ id: string }>();
   const listId = params.id;
   const [listName, setListName] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [draftListName, setDraftListName] = useState("");
+  const [savingListName, setSavingListName] = useState(false);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const [items, setItems] = useState<ListItem[]>([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -23,18 +27,50 @@ export default function CustomListDetailPage() {
   const [deletingChecked, setDeletingChecked] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
-  const load = useCallback(async () => {
-    const [{ data: list, error: listError }, { data: listItems, error: itemsError }] = await Promise.all([
-      supabase.from("custom_lists").select("name").eq("id", listId).maybeSingle(),
-      supabase.from("custom_list_items").select("id,name,checked,created_at").eq("list_id", listId),
-    ]);
-    if (listError || itemsError) { showToast(`Liste konnte nicht geladen werden: ${listError?.message ?? itemsError?.message}`, "error"); return; }
-    if (!list) { setListName(""); setItems([]); return; }
-    setListName(list.name);
-    setItems([...(listItems ?? [])].sort((a,b)=>Number(a.checked)-Number(b.checked)||compareAlphabetically(a.name,b.name)));
+  const loadItems = useCallback(async () => {
+    const { data, error } = await supabase.from("custom_list_items").select("id,name,checked,created_at").eq("list_id", listId);
+    if (error) { showToast(`Einträge konnten nicht geladen werden: ${error.message}`, "error"); return; }
+    setItems([...(data ?? [])].sort((a,b)=>Number(a.checked)-Number(b.checked)||compareAlphabetically(a.name,b.name)));
   }, [listId, supabase]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    async function loadList() {
+      const { data, error } = await supabase.from("custom_lists").select("name").eq("id", listId).maybeSingle();
+      if (!active) return;
+      if (error) { showToast(`Liste konnte nicht geladen werden: ${error.message}`, "error"); return; }
+      setListName(data?.name ?? "");
+    }
+    void loadList();
+    void loadItems();
+    return () => { active = false; };
+  }, [listId, loadItems, supabase]);
+
+  function closeRename() {
+    setIsRenaming(false);
+    renameButton.current?.focus();
+  }
+
+  async function saveListName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanName = draftListName.trim();
+    if (!cleanName || savingListName) return;
+    if (cleanName === listName) { closeRename(); return; }
+
+    setSavingListName(true);
+    try {
+      const { data, error } = await supabase.from("custom_lists").update({ name: cleanName })
+        .eq("id", listId).select("name").single();
+      if (error) throw error;
+      setListName(data.name);
+      closeRename();
+      showToast("Liste umbenannt.");
+    } catch {
+      showToast("Listenname konnte nicht gespeichert werden.", "error");
+    } finally {
+      setSavingListName(false);
+    }
+  }
 
   async function addItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +79,7 @@ export default function CustomListDetailPage() {
     setBusy(true);
     const { error } = await supabase.from("custom_list_items").insert({ list_id: listId, name: cleanName });
     if (error) showToast(`Eintrag konnte nicht hinzugefügt werden: ${error.message}`, "error");
-    else { setName(""); await load(); }
+    else { setName(""); await loadItems(); }
     setBusy(false);
   }
 
@@ -95,7 +131,57 @@ export default function CustomListDetailPage() {
 
   return <AuthGate><main className="container custom-list-detail-page">
     <Link className="custom-list-back" href="/lists">← Alle Listen</Link>
-    <header className="custom-list-detail-heading"><span className="custom-list-card-icon" aria-hidden="true">☷</span><div><span className="eyebrow">DEINE LISTE</span><h1>{listName || "Liste nicht gefunden"}</h1><p className="muted">{items.length} {items.length === 1 ? "Eintrag" : "Einträge"}</p></div></header>
+    <header className="custom-list-detail-heading">
+      <span className="custom-list-card-icon" aria-hidden="true">☷</span>
+      <div className="custom-list-heading-copy">
+        <span className="eyebrow">DEINE LISTE</span>
+        <div className="custom-list-title-row">
+          <h1>{listName || "Liste nicht gefunden"}</h1>
+          {listName && <button
+            ref={renameButton}
+            type="button"
+            className="icon-button custom-list-rename-button"
+            aria-label="Liste umbenennen"
+            title="Liste umbenennen"
+            aria-expanded={isRenaming}
+            onClick={() => {
+              if (savingListName) return;
+              if (isRenaming) { closeRename(); return; }
+              setDraftListName(listName);
+              setIsRenaming(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-.9L19 8.6 15.4 5 4.9 15.5 4 20Z" /></svg>
+          </button>}
+        </div>
+        <p className="muted">{items.length} {items.length === 1 ? "Eintrag" : "Einträge"}</p>
+      </div>
+    </header>
+    {listName && isRenaming && <form
+      className="custom-list-rename-form"
+      onSubmit={saveListName}
+      onKeyDown={event => {
+        if (event.key === "Escape" && !savingListName) { event.preventDefault(); closeRename(); }
+      }}
+    >
+      <label htmlFor="custom-list-name">Listenname</label>
+      <input
+        id="custom-list-name"
+        value={draftListName}
+        onChange={event => setDraftListName(event.target.value)}
+        onFocus={event => event.target.select()}
+        maxLength={80}
+        required
+        autoFocus
+        readOnly={savingListName}
+      />
+      <div className="custom-list-rename-actions">
+        <button type="submit" className="btn" disabled={savingListName || !draftListName.trim()}>
+          {savingListName ? "Wird gespeichert…" : "Speichern"}
+        </button>
+        <button type="button" className="btn secondary" disabled={savingListName} onClick={closeRename}>Abbrechen</button>
+      </div>
+    </form>}
     {listName && <>
       <form className="custom-list-item-form" onSubmit={addItem}><input aria-label="Neuer Eintrag" maxLength={200} required placeholder="Eintrag hinzufügen …" value={name} onChange={event => setName(event.target.value)} /><button className="btn" disabled={busy}>{busy ? "Wird hinzugefügt…" : "+ Hinzufügen"}</button></form>
       <section className="card custom-list-items-card">
