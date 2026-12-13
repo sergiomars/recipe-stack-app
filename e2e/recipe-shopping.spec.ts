@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+
+const user = {
+  id: "00000000-0000-4000-8000-000000000111",
+  email: "playwright@example.test",
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: {},
+  user_metadata: {},
+};
+
+function mockSession() {
+  // Synthetic local session. Only the mock Supabase server accepts it.
+  const encode = (data: unknown) => Buffer.from(JSON.stringify(data)).toString("base64url");
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  return "base64-" + encode({
+    access_token: encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: user.id, exp: expiresAt, role: user.role }) + ".c2ln",
+    refresh_token: "local-test-refresh",
+    expires_at: expiresAt,
+    expires_in: 3600,
+    token_type: "bearer",
+    user,
+  });
+}
+
+test.beforeEach(async ({ context, request, baseURL }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/reset")).toBeOK();
+  await context.addCookies([{ name: "sb-127-auth-token", value: mockSession(), url: baseURL! }]);
+});
+
+const cases = [
+  { recipeId: "00000000-0000-4000-8000-000000000101", title: "Omeletten", name: "Eier",
+    initial: "3 Eier", increased: "4 Eier", afterTwoDecreases: "2 Eier" },
+  { recipeId: "00000000-0000-4000-8000-000000000102", title: "Zitronenkuchen", name: "Zucker",
+    initial: "350 g Zucker", increased: "450 g Zucker", afterTwoDecreases: "250 g Zucker" },
+];
+
+for (const { recipeId, title, name, initial, increased, afterTwoDecreases } of cases) {
+  test(title + ": Zutaten zum Einkauf hinzufügen und die Menge ändern", async ({ page }) => {
+    await page.goto("/recipes/" + recipeId);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(page.getByText(initial, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Zutaten einkaufen" }).tap();
+    await expect(page.getByText("Zutaten zur Einkaufsliste hinzugefügt.", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Einkauf", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "Einkaufsliste" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: initial, exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Menge von " + name + " erhöhen" }).tap();
+    await expect(page.getByRole("checkbox", { name: increased, exact: true })).toBeVisible();
+    const minus = page.getByRole("button", { name: "Menge von " + name + " verringern" });
+    await minus.tap();
+    await expect(page.getByRole("checkbox", { name: initial, exact: true })).toBeVisible();
+    await minus.tap();
+    await expect(page.getByRole("checkbox", { name: afterTwoDecreases, exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: afterTwoDecreases, exact: true })).toBeVisible();
+  });
+}
