@@ -145,6 +145,14 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .custom-list-detail-heading .custom-list-card-icon { flex-basis: 54px; width: 54px; height: 54px; border-radius: 17px; font-size: 28px; }
 .custom-list-detail-heading h1 { margin: 5px 0 2px; color: var(--teal-950); font-size: clamp(30px, 5vw, 42px); letter-spacing: -.05em; overflow-wrap: anywhere; }
 .custom-list-detail-heading p { margin: 0; font-size: 12px; }
+.custom-list-heading-copy { min-width: 0; }
+.custom-list-title-row { display: flex; align-items: center; gap: 8px; }
+.custom-list-title-row h1 { min-width: 0; }
+.custom-list-title-row .custom-list-rename-button { flex: 0 0 44px; width: 44px; height: 44px; }
+.custom-list-rename-form { display: grid; gap: 8px; width: 100%; max-width: 460px; margin: 0 0 18px; }
+.custom-list-rename-form label { margin: 0; }
+.custom-list-rename-form input { min-width: 0; font-size: 16px; }
+.custom-list-rename-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .custom-list-item-form { margin-bottom: 17px; }
 .custom-list-items-card { padding: clamp(16px, 3vw, 25px); }
 .custom-list-items li { padding: 10px 0; }
