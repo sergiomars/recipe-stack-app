@@ -1,4 +1,4 @@
-import { parseShoppingInput, shoppingPieceQuantity, shoppingQuantity } from "./shopping-quantity";
+import { parseShoppingInput, shoppingPieceQuantity, storedShoppingQuantity } from "./shopping-quantity";
 import { createClient } from "@/lib/supabase";
 import type { RecentShoppingIngredient } from "./shopping-ingredient-suggestions";
 
@@ -101,9 +101,9 @@ async function saveShoppingItems(entries: ShoppingEntry[], pieceSuggestion?: str
     .select("id,name,amount,unit,checked,source_recipe_id");
   if (readError) throw new Error(readError.message);
 
-  const existingByKey = new Map<string, { stored: ExistingItem; quantity: ReturnType<typeof shoppingQuantity> }[]>();
+  const existingByKey = new Map<string, { stored: ExistingItem; quantity: ReturnType<typeof storedShoppingQuantity> }[]>();
   for (const item of current ?? []) {
-    const quantity = pieceSuggestion !== undefined ? shoppingPieceQuantity(item, pieceSuggestion) : shoppingQuantity(item);
+    const quantity = pieceSuggestion !== undefined ? shoppingPieceQuantity(item, pieceSuggestion) : storedShoppingQuantity(item);
     if (!quantity) continue;
     const key = itemKey(quantity.name, pieceSuggestion !== undefined ? null : quantity.unit);
     existingByKey.set(key, [...(existingByKey.get(key) ?? []), { stored: item, quantity }]);

@@ -7,12 +7,12 @@ import AuthGate from "@/components/AuthGate";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems, addShoppingSuggestion, recentShoppingIngredients as loadRecentShoppingIngredients } from "@/lib/shopping-items";
 import { matchShoppingIngredients, shoppingIngredientKey as ingredientKey, type RecentShoppingIngredient } from "@/lib/shopping-ingredient-suggestions";
-import { parseShoppingInput, shoppingAmountValue, shoppingQuantity, stepShoppingAmount } from "@/lib/shopping-quantity";
+import { parseShoppingInput, shoppingAmountValue, storedShoppingQuantity, stepShoppingAmount } from "@/lib/shopping-quantity";
 import { compareAlphabetically } from "@/lib/alphabetical";
 
 import { shoppingCategories, shoppingCategoryFor, type ShoppingCategory } from "@/lib/shopping-categories";
 
-type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean };
+type Item = { id: number; name: string; amount: string | null; unit: string | null; checked: boolean; source_recipe_id?: string | null };
 type IngredientCategoryRow = { ingredient_key: string; ingredient_name: string; category: ShoppingCategory };
 type IngredientCategoryOverride = { ingredient_key: string; category: ShoppingCategory };
 type PendingToggle = { id: number; checked: boolean; previousChecked: boolean };
@@ -321,7 +321,7 @@ export default function Shopping() {
     }
   }
 
-  const visibleItems = useMemo(() => items.map(item => ({ ...item, ...shoppingQuantity(item) })), [items]);
+  const visibleItems = useMemo(() => items.map(item => ({ ...item, ...storedShoppingQuantity(item) })), [items]);
   const groupedItems = shoppingCategories.map(category => ({
     ...category,
     items: visibleItems.filter(item => categoryFor(item.name) === category.id).sort((a, b) => Number(a.checked) - Number(b.checked) || compareAlphabetically(a.name, b.name)),
