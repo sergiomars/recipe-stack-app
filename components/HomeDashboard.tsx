@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import type { createSupabaseServerClient } from "@/lib/supabase-server";
@@ -38,36 +39,70 @@ function CardHeading({ id, title, subtitle, icon }: { id: string; title: string;
   </header>;
 }
 
-export default async function HomeDashboard({
-  supabase, user,
-}: { supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>; user: User }) {
-  const now = new Date();
-  const { today, tomorrow } = dashboardDates(now);
-  const [calendar, stack, shopping, catalog, overrides, events, lists] = await Promise.all([
-    supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
-      .eq("user_id", user.id).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT),
-    supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
-      .eq("user_id", user.id).order("position").order("id").limit(DASHBOARD_MENU_LIMIT),
-    supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", user.id).limit(1000),
-    supabase.from("shopping_ingredient_categories").select("ingredient_key,category"),
-    supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", user.id),
-    supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", user.id)
-      .gte("starts_at", now.toISOString()).order("starts_at").order("id").limit(DASHBOARD_AGENDA_LIMIT),
-    supabase.from("custom_lists").select("id,name").eq("user_id", user.id)
-      .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT),
-  ]);
+type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+type DashboardQueries = ReturnType<typeof startDashboardQueries>;
+type DayLabel = (date: string) => string;
 
-  const assignments = ((calendar.data ?? []) as unknown as DashboardMeal[]).flatMap(row => {
+function startDashboardQueries(supabase: Supabase, userId: string, today: string, now: Date) {
+  // Start each request once. The cards await only the data they need.
+  return {
+    calendar: Promise.resolve(supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
+      .eq("user_id", userId).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT)),
+    stack: Promise.resolve(supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
+      .eq("user_id", userId).order("position").order("id").limit(DASHBOARD_MENU_LIMIT)),
+    shopping: Promise.resolve(supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", userId).limit(1000)),
+    catalog: Promise.resolve(supabase.from("shopping_ingredient_categories").select("ingredient_key,category")),
+    overrides: Promise.resolve(supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", userId)),
+    events: Promise.resolve(supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", userId)
+      .gte("starts_at", now.toISOString()).order("starts_at").order("id").limit(DASHBOARD_AGENDA_LIMIT)),
+    lists: Promise.resolve(supabase.from("custom_lists").select("id,name").eq("user_id", userId)
+      .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT)),
+  };
+}
+
+function mealAssignments(rows: unknown) {
+  return ((rows ?? []) as DashboardMeal[]).flatMap(row => {
     const recipe = relationArray(row.recipe)[0];
     return recipe ? [{ ...row, recipe }] : [];
   });
+}
+
+function CardLoading() {
+  return <p className={styles.empty} role="status">Wird geladen …</p>;
+}
+
+async function MenuDetails({ queries, dayLabel }: { queries: DashboardQueries; dayLabel: DayLabel }) {
+  const [calendar, stack] = await Promise.all([queries.calendar, queries.stack]);
+  const assignments = mealAssignments(calendar.data);
   const stackRecipes = (stack.data ?? []).flatMap(row => relationArray(row.recipe)) as Recipe[];
   const stackCount = stack.count ?? stackRecipes.length;
   const menus = dashboardMenuRows(assignments, stackRecipes, DASHBOARD_MENU_LIMIT);
+
+  return <>
+    {menus.length > 0 && <ul className={styles.meals}>{menus.map(menu =>
+      <li key={menu.id}>
+        <Link href={`/recipes/${menu.id}`}>{menu.title}</Link>
+        {menu.scheduled && <span className={styles.mealSchedule}>
+          <time dateTime={menu.scheduled.plan_date}>{dayLabel(menu.scheduled.plan_date)}</time>
+          <span aria-hidden="true"> · </span>{dashboardMealSlots[menu.scheduled.meal_type]}
+        </span>}
+      </li>
+    )}</ul>}
+    {calendar.error && stack.error && <p className={styles.empty}>Menüs konnten gerade nicht geladen werden.</p>}
+    <footer className={styles.cardFooter}>
+      <Link className={styles.textLink} href="/stack">
+        {stack.error || !stackCount ? "Deine Menüs" : `Alle Menüs (${stackCount})`} <span aria-hidden="true">→</span>
+      </Link>
+    </footer>
+  </>;
+}
+
+async function ShoppingDetails({ queries, supabase, userId }: { queries: DashboardQueries; supabase: Supabase; userId: string }) {
+  const [shopping, catalog, overrides] = await Promise.all([queries.shopping, queries.catalog, queries.overrides]);
   const items = shopping.data ?? [];
   const truncated = shopping.count !== null && shopping.count > items.length;
   const exactOpen = truncated ? await supabase.from("shopping_items")
-    .select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("checked", false) : null;
+    .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("checked", false) : null;
   const categoriesAvailable = !truncated && !catalog.error && !overrides.error;
   const toCategoryMap = (rows: ShoppingCategoryRow[]) => Object.fromEntries(rows.map(row => [row.ingredient_key, row.category]));
   const shoppingOverview = makeShoppingOverview(items,
@@ -77,9 +112,81 @@ export default async function HomeDashboard({
   const total = shopping.count ?? shoppingOverview.total;
   const open = truncated ? exactOpen?.count ?? null : shoppingOverview.open;
   const done = open === null ? null : Math.max(0, total - open);
-  const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
-  const agenda = dashboardAgendaPreview(events.data ?? [], sortDashboardMeals(assignments));
+
+  return <>
+    {shopping.error || open === null || done === null
+      ? <p className={styles.empty}>Die Einkaufsliste konnte gerade nicht geladen werden.</p>
+      : !total ? <p className={styles.empty}>Deine Einkaufsliste ist noch leer.</p>
+      : <>
+        <div className={styles.shoppingStats}>
+          <div className={styles.openCount}><strong>{open}</strong><span>Artikel offen</span></div>
+          <span className={styles.doneCount}>{done} von {total} erledigt</span>
+        </div>
+        <progress className={styles.progress} max={total} value={done} aria-label="Erledigte Einkäufe" />
+        {!open ? <p className={styles.empty}>Alles erledigt.</p> : categoriesAvailable
+          ? <ul className={styles.categories} aria-label="Offene Artikel pro Kategorie">{shoppingOverview.groups.map(group =>
+            <li key={group.id} data-category={group.id}><span>{group.id === "other" ? "Sonstige" : group.label}</span><strong>{group.count}</strong></li>
+          )}</ul>
+          : <p className={styles.note}>Die Kategorien findest du in der Einkaufsliste.</p>}
+      </>}
+    <footer className={styles.cardFooter}><Link className={styles.textLink} href="/shopping">Zur Einkaufsliste <span aria-hidden="true">→</span></Link></footer>
+  </>;
+}
+
+async function ListDetails({ queries }: { queries: DashboardQueries }) {
+  const lists = await queries.lists;
   const recentLists = lists.data ?? [];
+
+  return <>
+    {lists.error ? <p className={styles.empty}>Die Listen konnten gerade nicht geladen werden.</p>
+      : recentLists.length ? <ul className={styles.listLinks}>{recentLists.map(list =>
+        <li key={list.id}><Link href={`/lists/${list.id}`} prefetch={false}>
+          <span>{list.name}</span><span aria-hidden="true">→</span>
+        </Link></li>
+      )}</ul> : <p className={styles.empty}>Du hast noch keine Listen.</p>}
+    <footer className={styles.cardFooter}>
+      <Link className={styles.textLink} href="/lists">{!lists.error && !recentLists.length ? "Liste erstellen" : "Alle Listen"} <span aria-hidden="true">→</span></Link>
+    </footer>
+  </>;
+}
+
+async function CalendarDetails({ queries, dayLabel }: { queries: DashboardQueries; dayLabel: DayLabel }) {
+  const [events, calendar] = await Promise.all([queries.events, queries.calendar]);
+  const agenda = dashboardAgendaPreview(events.data ?? [], sortDashboardMeals(mealAssignments(calendar.data)));
+
+  return <>
+    <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-events-title">
+      <h3 id="dashboard-calendar-events-title">Nächste Termine</h3>
+      {events.error ? <p className={styles.empty}>Termine konnten gerade nicht geladen werden.</p>
+        : agenda.events.length ? <ul className={styles.agendaRows}>{agenda.events.map(event => {
+          const startsAt = new Date(event.starts_at);
+          return <li key={event.id}>
+            <time dateTime={event.starts_at}>{dayLabel(dashboardDateKey(startsAt))}<small>{eventTimeFormat.format(startsAt)}</small></time>
+            <div><strong>{event.title}</strong><small>{calendarDurationLabel(event.duration_minutes)}</small></div>
+          </li>;
+        })}</ul> : <p className={styles.empty}>Keine anstehenden Termine.</p>}
+    </section>
+    <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-meals-title">
+      <h3 id="dashboard-calendar-meals-title">Geplante Menüs</h3>
+      {calendar.error ? <p className={styles.empty}>Kalendermenüs konnten gerade nicht geladen werden.</p>
+        : agenda.meals.length ? <ul className={styles.agendaRows}>{agenda.meals.map(meal =>
+          <li key={meal.id}>
+            <time dateTime={meal.plan_date}>{dayLabel(meal.plan_date)}<small>{dashboardMealSlots[meal.meal_type]}</small></time>
+            <Link href={`/recipes/${meal.recipe_id}`} prefetch={false}>{meal.recipe.title}</Link>
+          </li>
+        )}</ul> : <p className={styles.empty}>Keine Menüs im Kalender geplant.</p>}
+    </section>
+    <footer className={styles.cardFooter}>
+      <Link className={styles.textLink} href="/calendar?view=upcoming">Alle Termine & Menüs <span aria-hidden="true">→</span></Link>
+    </footer>
+  </>;
+}
+
+export default function HomeDashboard({ supabase, user }: { supabase: Supabase; user: User }) {
+  const now = new Date();
+  const { today, tomorrow } = dashboardDates(now);
+  const queries = startDashboardQueries(supabase, user.id, today, now);
+  const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
   function dayLabel(date: string) {
     const day = new Date(date + "T12:00:00Z");
     if (date === today || date === tomorrow) return `${date === today ? "Heute" : "Morgen"}, ${shortMealDateFormat.format(day)}`;
@@ -99,82 +206,30 @@ export default async function HomeDashboard({
     <div className={styles.contentGrid}>
       <section className={styles.card} aria-labelledby="dashboard-menu-title">
         <CardHeading id="dashboard-menu-title" title="Geplante Menüs" icon="calendar" />
-        {menus.length > 0 && <ul className={styles.meals}>{menus.map(menu =>
-          <li key={menu.id}>
-            <Link href={`/recipes/${menu.id}`}>{menu.title}</Link>
-            {menu.scheduled && <span className={styles.mealSchedule}>
-              <time dateTime={menu.scheduled.plan_date}>{dayLabel(menu.scheduled.plan_date)}</time>
-              <span aria-hidden="true"> · </span>{dashboardMealSlots[menu.scheduled.meal_type]}
-            </span>}
-          </li>
-        )}</ul>}
-        {calendar.error && stack.error && <p className={styles.empty}>Menüs konnten gerade nicht geladen werden.</p>}
-        <footer className={styles.cardFooter}>
-          <Link className={styles.textLink} href="/stack">
-            {stack.error || !stackCount ? "Deine Menüs" : `Alle Menüs (${stackCount})`} <span aria-hidden="true">→</span>
-          </Link>
-        </footer>
+        <Suspense fallback={<CardLoading />}>
+          <MenuDetails queries={queries} dayLabel={dayLabel} />
+        </Suspense>
       </section>
 
       <section className={styles.card} aria-labelledby="dashboard-shopping-title">
         <CardHeading id="dashboard-shopping-title" title="Einkauf" subtitle="Was noch auf deiner Liste steht" icon="basket" />
-        {shopping.error || open === null || done === null
-          ? <p className={styles.empty}>Die Einkaufsliste konnte gerade nicht geladen werden.</p>
-          : !total ? <p className={styles.empty}>Deine Einkaufsliste ist noch leer.</p>
-          : <>
-            <div className={styles.shoppingStats}>
-              <div className={styles.openCount}><strong>{open}</strong><span>Artikel offen</span></div>
-              <span className={styles.doneCount}>{done} von {total} erledigt</span>
-            </div>
-            <progress className={styles.progress} max={total} value={done} aria-label="Erledigte Einkäufe" />
-            {!open ? <p className={styles.empty}>Alles erledigt.</p> : categoriesAvailable
-              ? <ul className={styles.categories} aria-label="Offene Artikel pro Kategorie">{shoppingOverview.groups.map(group =>
-                <li key={group.id} data-category={group.id}><span>{group.id === "other" ? "Sonstige" : group.label}</span><strong>{group.count}</strong></li>
-              )}</ul>
-              : <p className={styles.note}>Die Kategorien findest du in der Einkaufsliste.</p>}
-          </>}
-        <footer className={styles.cardFooter}><Link className={styles.textLink} href="/shopping">Zur Einkaufsliste <span aria-hidden="true">→</span></Link></footer>
+        <Suspense fallback={<CardLoading />}>
+          <ShoppingDetails queries={queries} supabase={supabase} userId={user.id} />
+        </Suspense>
       </section>
 
       <section className={styles.card} aria-labelledby="dashboard-lists-title">
         <CardHeading id="dashboard-lists-title" title="Deine Listen" subtitle="Zuletzt erstellt" icon="lists" />
-        {lists.error ? <p className={styles.empty}>Die Listen konnten gerade nicht geladen werden.</p>
-          : recentLists.length ? <ul className={styles.listLinks}>{recentLists.map(list =>
-            <li key={list.id}><Link href={`/lists/${list.id}`} prefetch={false}>
-              <span>{list.name}</span><span aria-hidden="true">→</span>
-            </Link></li>
-          )}</ul> : <p className={styles.empty}>Du hast noch keine Listen.</p>}
-        <footer className={styles.cardFooter}>
-          <Link className={styles.textLink} href="/lists">{!lists.error && !recentLists.length ? "Liste erstellen" : "Alle Listen"} <span aria-hidden="true">→</span></Link>
-        </footer>
+        <Suspense fallback={<CardLoading />}>
+          <ListDetails queries={queries} />
+        </Suspense>
       </section>
 
       <section className={styles.card} aria-labelledby="dashboard-calendar-title">
         <CardHeading id="dashboard-calendar-title" title="Kalender" subtitle="Nächste Termine & Menüs" icon="clock" />
-        <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-events-title">
-          <h3 id="dashboard-calendar-events-title">Nächste Termine</h3>
-          {events.error ? <p className={styles.empty}>Termine konnten gerade nicht geladen werden.</p>
-            : agenda.events.length ? <ul className={styles.agendaRows}>{agenda.events.map(event => {
-              const startsAt = new Date(event.starts_at);
-              return <li key={event.id}>
-                <time dateTime={event.starts_at}>{dayLabel(dashboardDateKey(startsAt))}<small>{eventTimeFormat.format(startsAt)}</small></time>
-                <div><strong>{event.title}</strong><small>{calendarDurationLabel(event.duration_minutes)}</small></div>
-              </li>;
-            })}</ul> : <p className={styles.empty}>Keine anstehenden Termine.</p>}
-        </section>
-        <section className={styles.agendaSection} aria-labelledby="dashboard-calendar-meals-title">
-          <h3 id="dashboard-calendar-meals-title">Geplante Menüs</h3>
-          {calendar.error ? <p className={styles.empty}>Kalendermenüs konnten gerade nicht geladen werden.</p>
-            : agenda.meals.length ? <ul className={styles.agendaRows}>{agenda.meals.map(meal =>
-              <li key={meal.id}>
-                <time dateTime={meal.plan_date}>{dayLabel(meal.plan_date)}<small>{dashboardMealSlots[meal.meal_type]}</small></time>
-                <Link href={`/recipes/${meal.recipe_id}`} prefetch={false}>{meal.recipe.title}</Link>
-              </li>
-            )}</ul> : <p className={styles.empty}>Keine Menüs im Kalender geplant.</p>}
-        </section>
-        <footer className={styles.cardFooter}>
-          <Link className={styles.textLink} href="/calendar?view=upcoming">Alle Termine & Menüs <span aria-hidden="true">→</span></Link>
-        </footer>
+        <Suspense fallback={<CardLoading />}>
+          <CalendarDetails queries={queries} dayLabel={dayLabel} />
+        </Suspense>
       </section>
     </div>
   </main>;
