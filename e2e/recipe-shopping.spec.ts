@@ -100,3 +100,34 @@ test("zeigt Einkaufseinträge und Mengenbedienung, bevor Kategorien und Favorite
     release();
   }
 });
+
+test("die Startseite zeigt Dashboard und fertige Karten, auch wenn Listen noch laden", async ({ page, request, context }) => {
+  const mock = "http://127.0.0.1:3121";
+  await expect(await request.post(mock + "/__test/hold-lists")).toBeOK();
+
+  try {
+    // The document never finishes loading while the server-side list query is held.
+    await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(async () => (await (await request.get(mock + "/__test/hold-lists")).json()).started).toBe(true);
+    await expect(page.getByRole("heading", { name: "Willkommen daheim!" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Rezepte entdecken" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zur Einkaufsliste" })).toBeVisible();
+    await expect(page.getByText("Deine Einkaufsliste ist noch leer.")).toBeVisible();
+    await expect(page.getByText("Keine anstehenden Termine.")).toBeVisible();
+    const lists = page.getByRole("region", { name: "Deine Listen" });
+    await expect(lists.getByRole("status")).toHaveText("Wird geladen …");
+    await expect(lists.getByRole("link", { name: "Packliste" })).toHaveCount(0);
+
+    await expect(await request.post(mock + "/__test/release-lists")).toBeOK();
+    await expect(lists.getByRole("link", { name: "Packliste" })).toBeVisible();
+    await expect(lists.getByRole("status")).toHaveCount(0);
+    await expect(page.getByText("Deine Einkaufsliste ist noch leer.")).toBeVisible();
+
+    await context.clearCookies();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Der Alltag läuft. Daheim auch." })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Deine Listen" })).toHaveCount(0);
+  } finally {
+    await request.post(mock + "/__test/release-lists");
+  }
+});

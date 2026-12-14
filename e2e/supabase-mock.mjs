@@ -22,9 +22,16 @@ const user = {
 const emptyTables = new Set([
   "recipe_favorites", "recipe_hidden_by_users", "recipe_category_links", "recipe_steps",
   "favorite_ingredients", "shopping_ingredient_categories", "shopping_ingredient_category_overrides",
+  "recipe_stack", "calendar_meals", "calendar_events",
 ]);
 let rows = [];
 let nextId = 1;
+let heldLists = null;
+
+function releaseLists() {
+  heldLists?.release();
+  heldLists = null;
+}
 
 async function body(req) {
   const chunks = [];
@@ -49,14 +56,35 @@ createServer(async (req, res) => {
     if (method === "OPTIONS") return noContent();
     if (method === "GET" && pathname === "/health") return json({ ready: true });
     if (method === "POST" && pathname === "/__test/reset") {
+      releaseLists();
       rows = [];
       nextId = 1;
+      return noContent();
+    }
+    if (method === "POST" && pathname === "/__test/hold-lists") {
+      releaseLists();
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      heldLists = { pending, release, started: false };
+      return noContent();
+    }
+    if (method === "GET" && pathname === "/__test/hold-lists") return json({ started: heldLists?.started ?? false });
+    if (method === "POST" && pathname === "/__test/release-lists") {
+      releaseLists();
       return noContent();
     }
     if (method === "GET" && pathname === "/auth/v1/user") return json(user);
     if (method === "POST" && pathname === "/rest/v1/rpc/recent_shopping_ingredients") return json([]);
 
     const table = pathname.startsWith("/rest/v1/") ? pathname.slice("/rest/v1/".length) : "";
+    if (method === "GET" && table === "custom_lists") {
+      const hold = heldLists;
+      if (hold) {
+        hold.started = true;
+        await hold.pending;
+      }
+      return json([{ id: "00000000-0000-4000-8000-000000000201", name: "Packliste" }]);
+    }
     if (method === "GET" && emptyTables.has(table)) return json([]);
     if (method === "GET" && table === "recipes") {
       const id = searchParams.get("id")?.slice(3);
