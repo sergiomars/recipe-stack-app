@@ -673,3 +673,21 @@ h1, h2, h3 { line-height: 1.2; }
   .site-nav .account-avatar { width: 36px; height: 36px; font-size: 11px; }
   .site-nav .account-popover { width: min(240px, calc(100vw - 28px)); }
 }
+
+.recipe-photo-field {
+  display: grid;
+  gap: .65rem;
+  justify-items: start;
+  min-width: 0;
+}
+.recipe-photo-field input { max-width: 100%; }
+.recipe-photo-field p { margin: 0; }
+.recipe-photo-preview,
+.recipe-detail-photo {
+  display: block;
+  max-width: 100%;
+  border-radius: .85rem;
+  object-fit: contain;
+}
+.recipe-photo-preview { width: min(100%, 280px); max-height: 200px; object-fit: cover; }
+.recipe-detail-photo { width: min(100%, 640px); max-height: 440px; object-fit: cover; margin: 1rem 0; }

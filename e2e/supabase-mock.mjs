@@ -22,9 +22,11 @@ const user = {
 const emptyTables = new Set([
   "recipe_favorites", "recipe_hidden_by_users", "recipe_category_links", "recipe_steps",
   "favorite_ingredients", "shopping_ingredient_categories", "shopping_ingredient_category_overrides",
-  "recipe_stack", "calendar_meals", "calendar_events",
+  "recipe_stack", "calendar_meals", "calendar_events", "recipe_categories",
 ]);
 let rows = [];
+const ownRecipes = new Map();
+const photos = new Map();
 let nextId = 1;
 let heldLists = null;
 
@@ -44,7 +46,7 @@ createServer(async (req, res) => {
   const { pathname, searchParams } = url;
   const method = req.method;
   res.setHeader("access-control-allow-origin", "http://127.0.0.1:3120");
-  res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
+  res.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
   res.setHeader("access-control-allow-headers", req.headers["access-control-request-headers"] ?? "*");
 
   function json(data, status = 200) {
@@ -58,6 +60,8 @@ createServer(async (req, res) => {
     if (method === "POST" && pathname === "/__test/reset") {
       releaseLists();
       rows = [];
+      ownRecipes.clear();
+      photos.clear();
       nextId = 1;
       return noContent();
     }
@@ -86,8 +90,39 @@ createServer(async (req, res) => {
       return json([{ id: "00000000-0000-4000-8000-000000000201", name: "Packliste" }]);
     }
     if (method === "GET" && emptyTables.has(table)) return json([]);
+    const viewer = req.headers.authorization?.endsWith(".c2ln") ? user.id : null;
+    if (table === "recipe_photos") {
+      if (method === "POST") {
+        const photo = await body(req);
+        if (!viewer || ownRecipes.get(photo.recipe_id)?.created_by !== viewer) return json({ code: "42501" }, 403);
+        photos.set(photo.recipe_id, photo);
+        return noContent();
+      }
+      const id = searchParams.get("recipe_id")?.slice(3);
+      const owner = ownRecipes.get(id);
+      const photo = photos.get(id);
+      if (!photo || !owner || !owner.is_published && owner.created_by !== viewer) return json([]);
+      if (method === "DELETE" && owner.created_by === viewer) {
+        photos.delete(id);
+        return json([{ recipe_id: id }]);
+      }
+      if (method === "GET") {
+        return json([searchParams.get("select") === "jpeg" ? { jpeg: photo.jpeg } : { revision: photo.revision }]);
+      }
+    }
+    if (method === "POST" && table === "recipes") {
+      const id = "00000000-0000-4000-8000-000000000209";
+      ownRecipes.set(id, { ...await body(req), id });
+      return json({ id }, 201);
+    }
+    if (method === "POST" && ["recipe_ingredients", "recipe_steps", "recipe_category_links"].includes(table)) return noContent();
+    if (method === "GET" && table === "admin_users") return json([]);
+    if (method === "POST" && table === "rpc/admin_update_recipe") return noContent();
     if (method === "GET" && table === "recipes") {
       const id = searchParams.get("id")?.slice(3);
+      const own = ownRecipes.get(id);
+      if (own) return req.headers.authorization === "Bearer local-playwright-service-key" || viewer === own.created_by || own.is_published
+        ? json(req.headers.accept === "application/vnd.pgrst.object+json" ? own : [own]) : json([], 200);
       const recipe = recipes[id];
       return recipe
         ? json({ id, title: recipe.title, description: "Playwright-Testrezept", created_by: null })
