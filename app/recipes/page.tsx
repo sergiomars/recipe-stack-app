@@ -7,28 +7,33 @@ import AddToStack from "@/components/AddToStack";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import RecipesToolbar from "@/components/RecipesToolbar";
 import { readRecipeQuery, recipeTitleMatches } from "@/lib/recipe-search";
-
 import { recipePhotoUrl } from "@/lib/recipe-photo";
 
 export const dynamic = "force-dynamic";
 
 type PhotoRevisions = Promise<Map<string, string>>;
 
-async function RecipeThumbnail({ id, revisions }: { id: string; revisions: PhotoRevisions }) {
+async function RecipeThumbnail({ id, title, revisions }: { id: string; title: string; revisions: PhotoRevisions }) {
   const revision = (await revisions).get(id);
-  return revision ? <img className="recipe-card-thumb" src={recipePhotoUrl(id, revision, "thumbnail")} alt="" width={56} height={56} loading="lazy" decoding="async" /> : null;
+  if (!revision) return null;
+  return <Link href={`/recipes/${id}`} className="recipe-card-photo" aria-label={`Rezept öffnen: ${title}`}>
+    <img src={recipePhotoUrl(id, revision, "thumbnail")} alt="" loading="lazy" decoding="async" />
+  </Link>;
 }
 
 function RecipeCard({ recipe, favorite, canFavorite, isOwner, revisions }: { recipe: any; favorite: boolean; canFavorite: boolean; isOwner: boolean; revisions: PhotoRevisions }) {
   const creatorLabel = recipe.created_by && !isOwner ? recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
   return <article className="card recipe-card">
-    <div className="recipe-card-top">
-      <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><Suspense fallback={null}><RecipeThumbnail id={recipe.id} revisions={revisions} /></Suspense><h3>{recipe.title}</h3></Link>
-      {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
+    <Suspense fallback={null}><RecipeThumbnail id={recipe.id} title={recipe.title} revisions={revisions} /></Suspense>
+    <div className="recipe-card-body">
+      <div className="recipe-card-top">
+        <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>
+        {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
+      </div>
+      <Link href={`/recipes/${recipe.id}`} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
+      {creatorLabel && <p className="recipe-card-author muted">{creatorLabel}</p>}
+      <div className="recipe-card-actions"><AddToStack recipeId={recipe.id} />{isOwner && <Link className="btn secondary" href={`/recipes/${recipe.id}/edit`}>Bearbeiten</Link>}</div>
     </div>
-    <Link href={`/recipes/${recipe.id}`} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
-    {creatorLabel && <p className="recipe-card-author muted">{creatorLabel}</p>}
-    <div className="recipe-card-actions"><AddToStack recipeId={recipe.id} />{isOwner && <Link className="btn secondary" href={`/recipes/${recipe.id}/edit`}>Bearbeiten</Link>}</div>
   </article>;
 }
 

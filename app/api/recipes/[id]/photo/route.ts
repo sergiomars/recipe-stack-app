@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: Params) {
   if (new URL(request.url).searchParams.get("size") === "thumbnail") {
     try {
       const thumbnail = await sharp(image, { limitInputPixels: 16_000_000 })
-        .resize(112, 112, { fit: "cover" })
+        .resize(320, 420, { fit: "inside", withoutEnlargement: true })
         .jpeg({ quality: 72 })
         .toBuffer();
       return new Response(Uint8Array.from(thumbnail), { headers: imageHeaders });
