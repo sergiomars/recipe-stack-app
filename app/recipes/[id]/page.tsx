@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { recipePhotoUrl } from "@/lib/recipe-photo";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import Link from "next/link";
 import AddToShopping from "@/components/AddToShopping";
@@ -7,6 +9,15 @@ import { relationArray } from "@/lib/relations";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import HideRecipeButton from "@/components/HideRecipeButton";
 import { isStructuredPreparation, parsePreparation } from "@/lib/recipe-preparation";
+
+async function RecipePhoto({ id, title, supabase }: {
+  id: string;
+  title: string;
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+}) {
+  const { data } = await supabase.from("recipe_photos").select("revision").eq("recipe_id", id).maybeSingle();
+  return data?.revision ? <img className="recipe-detail-photo" src={recipePhotoUrl(id, data.revision)} alt={`Rezeptfoto: ${title}`} /> : null;
+}
 
 export default async function RecipePage({params}:{params:Promise<{id:string}>}) {
   const {id} = await params;
@@ -30,6 +41,7 @@ export default async function RecipePage({params}:{params:Promise<{id:string}>})
     {categories.length ? categories.map((category,index)=><span className="badge" key={index}>{category.kind === "type" ? "Rezeptart: " : "Herkunft: "}{category.name}</span>) : <span className="badge">{recipe.category || "Rezept"}</span>}
     <h1>{recipe.title}</h1><p className="muted">{recipe.description}</p>
     <div className="row"><AddToShopping recipeId={id}/><AddToStack recipeId={id}/>{user && <FavoriteButton recipeId={id} initialFavorite={Boolean(favorite)} />}{isOwner && <Link className="btn secondary" href={`/recipes/${id}/edit`}>Bearbeiten</Link>}{user && <HideRecipeButton recipeId={id} initiallyHidden={Boolean(hiddenRecipe)} />}</div>
+    <Suspense fallback={null}><RecipePhoto id={id} title={recipe.title} supabase={supabase} /></Suspense>
     <div className="space"/>
     <div className="grid recipe-detail-grid">
       <section className="card recipe-ingredients-card"><h2>Zutaten für 4 Personen</h2><ul className="list">{sortedIngredients.map(i=><li key={i.id}><span>{i.amount} {i.unit} {i.name}</span></li>)}</ul></section>

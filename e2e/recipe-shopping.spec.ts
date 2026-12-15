@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
 const user = {
   id: "00000000-0000-4000-8000-000000000111",
@@ -130,4 +130,85 @@ test("die Startseite zeigt Dashboard und fertige Karten, auch wenn Listen noch l
   } finally {
     await request.post(mock + "/__test/release-lists");
   }
+});
+
+
+async function chooseRecipePhoto(page: Page, color: string) {
+  const base64 = await page.evaluate(color => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 40; canvas.height = 30;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, color);
+  await page.getByLabel("Rezeptfoto (optional)").setInputFiles({
+    name: "rezept.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64"),
+  });
+  await expect(page.getByRole("img", { name: "Vorschau des Rezeptfotos" })).toBeVisible();
+}
+
+test("eigenes Rezeptfoto hochladen, privat halten, ersetzen und entfernen", async ({ page, playwright, baseURL }) => {
+  await page.goto("/recipes/new");
+  await page.getByPlaceholder("z.B. Spaghetti Carbonara").fill("Testrezept mit Foto");
+  await chooseRecipePhoto(page, "green");
+  await page.getByRole("button", { name: "Rezept speichern" }).tap();
+  const photo = page.getByRole("img", { name: "Rezeptfoto: Testrezept mit Foto" });
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
+  const firstUrl = (await photo.getAttribute("src"))!;
+  const guest = await playwright.request.newContext({ baseURL });
+  try {
+    const denied = await guest.get(firstUrl);
+    expect(denied.status()).toBe(404);
+    expect(denied.headers()["cache-control"]).toContain("no-store");
+  } finally {
+    await guest.dispose();
+  }
+
+  await page.getByRole("link", { name: "Bearbeiten", exact: true }).tap();
+  await expect(page.getByRole("img", { name: "Vorschau des Rezeptfotos" })).toBeVisible();
+  await chooseRecipePhoto(page, "blue");
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(photo).toBeVisible();
+  await expect(photo).not.toHaveAttribute("src", firstUrl);
+
+  await page.getByRole("link", { name: "Bearbeiten", exact: true }).tap();
+  await page.getByRole("button", { name: "Foto entfernen" }).tap();
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("heading", { name: "Testrezept mit Foto" })).toBeVisible();
+  await expect(photo).toHaveCount(0);
+});
+
+
+test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie sehen", async ({ page, request, playwright, baseURL }) => {
+  const toggle = "http://127.0.0.1:3121/__test/admin";
+  await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
+  await page.goto("/admin/recipes");
+  const recipe = page.locator("li").filter({ hasText: "Omeletten" });
+  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await chooseRecipePhoto(page, "orange");
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+
+  const recipeUrl = "/recipes/00000000-0000-4000-8000-000000000101";
+  const guest = await playwright.request.newContext({ baseURL });
+  try {
+    await expect(await guest.get("/api" + recipeUrl + "/photo")).toBeOK();
+    await expect(await request.post(toggle, { data: { enabled: false } })).toBeOK();
+    expect((await page.request.delete("/api" + recipeUrl + "/photo")).status()).toBe(404);
+    await expect(await guest.get("/api" + recipeUrl + "/photo")).toBeOK();
+  } finally {
+    await guest.dispose();
+  }
+
+  await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
+  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await expect(page.getByRole("img", { name: "Vorschau des Rezeptfotos" })).toBeVisible();
+  await page.getByRole("button", { name: "Foto entfernen" }).tap();
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await page.goto(recipeUrl);
+  await expect(page.getByRole("heading", { name: "Omeletten", exact: true })).toBeVisible();
+  expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
 });
