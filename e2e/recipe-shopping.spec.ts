@@ -133,15 +133,15 @@ test("die Startseite zeigt Dashboard und fertige Karten, auch wenn Listen noch l
 });
 
 
-async function chooseRecipePhoto(page: Page, color: string) {
-  const base64 = await page.evaluate(color => {
+async function chooseRecipePhoto(page: Page, color: string, width = 40) {
+  const base64 = await page.evaluate(({ color, width }) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 40; canvas.height = 30;
+    canvas.width = width; canvas.height = width * 3 / 4;
     const context = canvas.getContext("2d")!;
     context.fillStyle = color;
     context.fillRect(0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/png").split(",")[1];
-  }, color);
+  }, { color, width });
   await page.getByLabel("Rezeptfoto (optional)").setInputFiles({
     name: "rezept.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64"),
   });
@@ -221,11 +221,11 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
 });
 
-test("Rezeptliste zeigt Gästen ein kleines Foto links, aber keinen Platzhalter", async ({ page, context, request }) => {
+test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei Rezepten ohne Foto", async ({ page, context, request }) => {
   await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
   await page.goto("/admin/recipes");
   await page.locator("li").filter({ hasText: "Omeletten" }).getByRole("button", { name: "Bearbeiten" }).tap();
-  await chooseRecipePhoto(page, "orange");
+  await chooseRecipePhoto(page, "orange", 640);
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
   await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
   await context.clearCookies();
@@ -234,14 +234,23 @@ test("Rezeptliste zeigt Gästen ein kleines Foto links, aber keinen Platzhalter"
     await page.setViewportSize({ width, height: 840 });
     await page.goto("/recipes");
     const title = page.getByRole("heading", { name: "Omeletten" });
-    const thumb = page.locator(".recipe-card").filter({ has: title }).locator("img");
+    const card = page.locator(".recipe-card").filter({ has: title });
+    const thumb = card.locator("img");
     await expect(thumb).toBeVisible();
     await expect(thumb).toHaveAttribute("loading", "lazy");
-    await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(112);
+    await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
     const imageBox = (await thumb.boundingBox())!;
     const titleBox = (await title.boundingBox())!;
     expect(imageBox.x + imageBox.width).toBeLessThan(titleBox.x);
-    expect(imageBox.width).toBe(56);
+    const cardBox = (await card.boundingBox())!;
+    expect(imageBox.width).toBeGreaterThan(80);
+    expect(imageBox.width).toBeLessThan(cardBox.width / 2);
+    expect(imageBox.x - cardBox.x).toBeLessThanOrEqual(2);
+    expect(imageBox.y - cardBox.y).toBeLessThanOrEqual(2);
+    expect(Math.abs(cardBox.height - imageBox.height)).toBeLessThanOrEqual(2);
+    const descBox = (await card.locator(".recipe-card-link").boundingBox())!;
+    expect(descBox.x).toBeGreaterThan(imageBox.x + imageBox.width);
+    expect(await card.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(Math.ceil(cardBox.width));
     const noPhoto = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen" }) });
     await expect(noPhoto).toBeVisible();
     await expect(noPhoto.locator("img")).toHaveCount(0);
