@@ -1,10 +1,11 @@
+import sharp from "sharp";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { isRecipeJpeg, RECIPE_PHOTO_MAX_BYTES } from "@/lib/recipe-photo";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.from("recipe_photos").select("jpeg").eq("recipe_id", id).maybeSingle();
@@ -14,7 +15,19 @@ export async function GET(_request: Request, { params }: Params) {
   }
   const image = Uint8Array.from(Buffer.from(data.jpeg.slice(2), "hex"));
   if (!isRecipeJpeg(image)) return new Response(null, { status: 404, headers });
-  return new Response(image, { headers: { ...headers, "Content-Type": "image/jpeg" } });
+  const imageHeaders = { ...headers, "Content-Type": "image/jpeg" };
+  if (new URL(request.url).searchParams.get("size") === "thumbnail") {
+    try {
+      const thumbnail = await sharp(image, { limitInputPixels: 16_000_000 })
+        .resize(112, 112, { fit: "cover" })
+        .jpeg({ quality: 72 })
+        .toBuffer();
+      return new Response(Uint8Array.from(thumbnail), { headers: imageHeaders });
+    } catch {
+      return new Response(null, { status: 404, headers });
+    }
+  }
+  return new Response(image, { headers: imageHeaders });
 }
 
 export async function PUT(request: Request, { params }: Params) {

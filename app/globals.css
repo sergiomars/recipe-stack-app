@@ -378,8 +378,9 @@ a.module-card:hover { transform: translateY(-4px); border-color: var(--teal-200)
 .recipe-card-link { display: block; }
 .recipe-card-link h3 { margin: 5px 0 8px; }
 .recipe-card-link p { margin-bottom: 0; }
-.recipe-card-title-link { flex: 1; min-width: 0; }
-.recipe-card-title-link h3 { margin: 0; }
+.recipe-card-title-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.recipe-card-thumb { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 9px; }
+.recipe-card-title-link h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .recipe-card-author { margin: 9px 0 0; font-size: 12px; }
 .recipe-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .recipe-card-actions .btn { min-height: 34px; padding: 7px 11px; border-radius: 10px; font-size: 13px; }

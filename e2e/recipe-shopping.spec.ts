@@ -157,8 +157,16 @@ test("eigenes Rezeptfoto hochladen, privat halten, ersetzen und entfernen", asyn
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
   const firstUrl = (await photo.getAttribute("src"))!;
+  await page.goto("/recipes");
+  const privateCard = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Testrezept mit Foto" }) });
+  const privateThumbnail = privateCard.locator("img");
+  await expect(privateThumbnail).toBeVisible();
+  const thumbnailUrl = (await privateThumbnail.getAttribute("src"))!;
+  await privateThumbnail.tap();
+  await expect(photo).toBeVisible();
   const guest = await playwright.request.newContext({ baseURL });
   try {
+    expect((await guest.get(thumbnailUrl)).status()).toBe(404);
     const denied = await guest.get(firstUrl);
     expect(denied.status()).toBe(404);
     expect(denied.headers()["cache-control"]).toContain("no-store");
@@ -211,4 +219,37 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   await page.goto(recipeUrl);
   await expect(page.getByRole("heading", { name: "Omeletten", exact: true })).toBeVisible();
   expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
+});
+
+test("Rezeptliste zeigt Gästen ein kleines Foto links, aber keinen Platzhalter", async ({ page, context, request }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  await page.goto("/admin/recipes");
+  await page.locator("li").filter({ hasText: "Omeletten" }).getByRole("button", { name: "Bearbeiten" }).tap();
+  await chooseRecipePhoto(page, "orange");
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await context.clearCookies();
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto("/recipes");
+    const title = page.getByRole("heading", { name: "Omeletten" });
+    const thumb = page.locator(".recipe-card").filter({ has: title }).locator("img");
+    await expect(thumb).toBeVisible();
+    await expect(thumb).toHaveAttribute("loading", "lazy");
+    await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(112);
+    const imageBox = (await thumb.boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    expect(imageBox.x + imageBox.width).toBeLessThan(titleBox.x);
+    expect(imageBox.width).toBe(56);
+    const noPhoto = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen" }) });
+    await expect(noPhoto).toBeVisible();
+    await expect(noPhoto.locator("img")).toHaveCount(0);
+  }
+
+  // Deploying the list change before the SQL migration must not break recipes.
+  await expect(await request.post("http://127.0.0.1:3121/__test/photo-table-missing")).toBeOK();
+  await page.goto("/recipes");
+  await expect(page.getByRole("heading", { name: "Omeletten" })).toBeVisible();
+  await expect(page.locator(".recipe-card img")).toHaveCount(0);
 });

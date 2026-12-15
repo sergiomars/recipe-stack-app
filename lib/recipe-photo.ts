@@ -13,8 +13,8 @@ export function isRecipeJpeg(bytes: Uint8Array) {
     bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
 }
 
-export function recipePhotoUrl(id: string, revision: string) {
-  return `/api/recipes/${encodeURIComponent(id)}/photo?v=${encodeURIComponent(revision)}`;
+export function recipePhotoUrl(id: string, revision: string, size?: "thumbnail") {
+  return `/api/recipes/${encodeURIComponent(id)}/photo?v=${encodeURIComponent(revision)}${size ? "&size=" + size : ""}`;
 }
 
 export async function storeRecipePhoto(id: string, photo: Blob | null | undefined) {
