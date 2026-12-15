@@ -179,3 +179,36 @@ test("eigenes Rezeptfoto hochladen, privat halten, ersetzen und entfernen", asyn
   await expect(page.getByRole("heading", { name: "Testrezept mit Foto" })).toBeVisible();
   await expect(photo).toHaveCount(0);
 });
+
+
+test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie sehen", async ({ page, request, playwright, baseURL }) => {
+  const toggle = "http://127.0.0.1:3121/__test/admin";
+  await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
+  await page.goto("/admin/recipes");
+  const recipe = page.locator("li").filter({ hasText: "Omeletten" });
+  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await chooseRecipePhoto(page, "orange");
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+
+  const recipeUrl = "/recipes/00000000-0000-4000-8000-000000000101";
+  const guest = await playwright.request.newContext({ baseURL });
+  try {
+    await expect(await guest.get("/api" + recipeUrl + "/photo")).toBeOK();
+    await expect(await request.post(toggle, { data: { enabled: false } })).toBeOK();
+    expect((await page.request.delete("/api" + recipeUrl + "/photo")).status()).toBe(404);
+    await expect(await guest.get("/api" + recipeUrl + "/photo")).toBeOK();
+  } finally {
+    await guest.dispose();
+  }
+
+  await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
+  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await expect(page.getByRole("img", { name: "Vorschau des Rezeptfotos" })).toBeVisible();
+  await page.getByRole("button", { name: "Foto entfernen" }).tap();
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await page.goto(recipeUrl);
+  await expect(page.getByRole("heading", { name: "Omeletten", exact: true })).toBeVisible();
+  expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
+});
