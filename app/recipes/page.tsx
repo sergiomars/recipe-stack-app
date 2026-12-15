@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { relationArray } from "@/lib/relations";
 import FavoriteButton from "@/components/FavoriteButton";
@@ -7,13 +8,22 @@ import { compareAlphabetically } from "@/lib/alphabetical";
 import RecipesToolbar from "@/components/RecipesToolbar";
 import { readRecipeQuery, recipeTitleMatches } from "@/lib/recipe-search";
 
+import { recipePhotoUrl } from "@/lib/recipe-photo";
+
 export const dynamic = "force-dynamic";
 
-function RecipeCard({ recipe, favorite, canFavorite, isOwner }: { recipe: any; favorite: boolean; canFavorite: boolean; isOwner: boolean }) {
+type PhotoRevisions = Promise<Map<string, string>>;
+
+async function RecipeThumbnail({ id, revisions }: { id: string; revisions: PhotoRevisions }) {
+  const revision = (await revisions).get(id);
+  return revision ? <img className="recipe-card-thumb" src={recipePhotoUrl(id, revision, "thumbnail")} alt="" width={56} height={56} loading="lazy" decoding="async" /> : null;
+}
+
+function RecipeCard({ recipe, favorite, canFavorite, isOwner, revisions }: { recipe: any; favorite: boolean; canFavorite: boolean; isOwner: boolean; revisions: PhotoRevisions }) {
   const creatorLabel = recipe.created_by && !isOwner ? recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
   return <article className="card recipe-card">
     <div className="recipe-card-top">
-      <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>
+      <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><Suspense fallback={null}><RecipeThumbnail id={recipe.id} revisions={revisions} /></Suspense><h3>{recipe.title}</h3></Link>
       {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
     </div>
     <Link href={`/recipes/${recipe.id}`} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
@@ -26,6 +36,10 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const { type: requestedTypeIds, origin: requestedOriginIds, visibility, q } = await searchParams;
   const recipeQuery = readRecipeQuery(q);
   const supabase = await createSupabaseServerClient();
+  // A single metadata query; do not block recipe cards or include any image bytes.
+  const revisions: PhotoRevisions = Promise.resolve(supabase.from("recipe_photos").select("recipe_id,revision"))
+    .then(({ data }) => new Map((data ?? []).map(row => [row.recipe_id, row.revision])))
+    .catch(() => new Map());
   const [{ data: recipes, error }, { data: { user } }, { data: categories }] = await Promise.all([
     supabase.from("recipes")
       .select("id,title,description,created_by,created_by_name,is_published,categories:recipe_category_links(category:recipe_categories(id,name,kind))")
@@ -70,14 +84,14 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
       {user && <section className="recipe-section">
         <div className="section-heading recipes-section-heading recipes-favorites-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar recipeQuery={recipeQuery} categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe showPrivateRecipesFilter privateRecipesOnly={privateRecipesOnly} /></div>
         {favoritesError && <div className="card" role="alert">Favoriten konnten nicht geladen werden: {favoritesError}</div>}
-        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{recipeQuery ? "Keine passenden Favoriten." : privateRecipesOnly ? "Keine privaten Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
+        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{recipeQuery ? "Keine passenden Favoriten." : privateRecipesOnly ? "Keine privaten Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
       </section>}
       <section className="recipe-section">
         <div className={`section-heading recipes-section-heading${user ? " recipes-all-heading" : ""}`}>
           <div><h2>Alle Rezepte</h2></div>
           {!user && <RecipesToolbar recipeQuery={recipeQuery} categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe={false} showPrivateRecipesFilter={false} privateRecipesOnly={false} />}
         </div>
-        <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
+        <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
       </section>
       {!error && !filteredRecipes.length && <div className="card">{recipeQuery ? "Keine passenden Rezepte gefunden." : privateRecipesOnly ? "Du hast keine privaten Rezepte." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Rezepte mit diesen Filtern." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
       {user && <div className="hidden-recipes-entry"><Link href="/recipes/hidden">Ausgeblendete Rezepte verwalten <span aria-hidden="true">→</span></Link></div>}

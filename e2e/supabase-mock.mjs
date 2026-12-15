@@ -29,6 +29,7 @@ const ownRecipes = new Map();
 const photos = new Map();
 let nextId = 1;
 let adminMode = false;
+let photoTableMissing = false;
 let heldLists = null;
 
 function releaseLists() {
@@ -65,6 +66,11 @@ createServer(async (req, res) => {
       photos.clear();
       nextId = 1;
       adminMode = false;
+      photoTableMissing = false;
+      return noContent();
+    }
+    if (method === "POST" && pathname === "/__test/photo-table-missing") {
+      photoTableMissing = true;
       return noContent();
     }
     if (method === "POST" && pathname === "/__test/admin") {
@@ -101,6 +107,13 @@ createServer(async (req, res) => {
     const recipeForPhoto = id => ownRecipes.get(id) ?? (recipes[id] && { created_by: null, is_published: true });
     const canWritePhoto = recipe => Boolean(viewer && recipe && (recipe.created_by === viewer || adminMode && recipe.is_published));
     if (table === "recipe_photos") {
+      if (photoTableMissing) return json({ code: "PGRST205", message: "Table not found" }, 404);
+      if (method === "GET" && searchParams.get("select") === "recipe_id,revision") {
+        return json([...photos.values()].filter(photo => {
+          const recipe = recipeForPhoto(photo.recipe_id);
+          return recipe && (recipe.is_published || recipe.created_by === viewer);
+        }).map(({ recipe_id, revision }) => ({ recipe_id, revision })));
+      }
       if (method === "POST") {
         const photo = await body(req);
         if (!canWritePhoto(recipeForPhoto(photo.recipe_id))) return json({ code: "42501" }, 403);
@@ -130,10 +143,10 @@ createServer(async (req, res) => {
     if (method === "POST" && table === "rpc/admin_update_recipe") return noContent();
     if (method === "GET" && table === "recipes") {
       const id = searchParams.get("id")?.slice(3);
-      if (!id && service) return json(Object.entries(recipes).map(([id, recipe]) => ({
+      if (!id) return json([...Object.entries(recipes).map(([id, recipe]) => ({
         id, title: recipe.title, description: "Playwright-Testrezept", created_by: null,
         is_published: true, ingredients: [{ id: 1, ...recipe.ingredient }], steps: [], categories: [],
-      })));
+      })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)]);
       const own = ownRecipes.get(id);
       if (own) return req.headers.authorization === "Bearer local-playwright-service-key" || viewer === own.created_by || own.is_published
         ? json(req.headers.accept === "application/vnd.pgrst.object+json" ? own : [own]) : json([], 200);
