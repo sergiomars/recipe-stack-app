@@ -432,3 +432,29 @@ test("Sammelimport ergänzt nur fehlende Fotos öffentlicher Rezepte", async ({ 
   await expect(recipeImage(existing.title)).toHaveAttribute("src", original!);
   await expect.poll(() => recipeImage(added.title).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
 });
+
+test("Rezeptliste lädt weit entfernte Fotos erst beim Scrollen", async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  await expect(await request.post("http://127.0.0.1:3121/__test/extra-recipes")).toBeOK();
+  await page.goto("/admin/recipes");
+  await page.locator(".admin-recipe-list li").filter({ hasText: "Zitronenkuchen" }).getByRole("button", { name: "Bearbeiten" }).tap();
+  await chooseRecipePhoto(page, "orange", 640);
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+
+  const thumbnailPath = "/api/recipes/" + cases[1].recipeId + "/photo";
+  let thumbnailRequests = 0;
+  page.on("request", req => {
+    if (new URL(req.url()).pathname === thumbnailPath) thumbnailRequests++;
+  });
+  await page.goto("/recipes");
+  const target = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen", exact: true }) });
+  await expect(target).not.toBeInViewport();
+  await expect(target.locator(".recipe-card-photo-placeholder")).toHaveCount(1);
+  await expect(target.locator("img")).toHaveCount(0);
+  expect(thumbnailRequests).toBe(0);
+  await target.scrollIntoViewIfNeeded();
+  await expect.poll(() => target.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
+  expect(thumbnailRequests).toBe(1);
+});
