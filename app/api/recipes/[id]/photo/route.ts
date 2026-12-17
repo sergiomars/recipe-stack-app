@@ -16,10 +16,13 @@ export async function GET(request: Request, { params }: Params) {
   const image = Uint8Array.from(Buffer.from(data.jpeg.slice(2), "hex"));
   if (!isRecipeJpeg(image)) return new Response(null, { status: 404, headers });
   const imageHeaders = { ...headers, "Content-Type": "image/jpeg" };
-  if (new URL(request.url).searchParams.get("size") === "thumbnail") {
+  const size = new URL(request.url).searchParams.get("size");
+  if (size === "thumbnail" || size === "icon") {
     try {
-      const thumbnail = await sharp(image, { limitInputPixels: 16_000_000 })
-        .resize(320, 420, { fit: "inside", withoutEnlargement: true })
+      const source = sharp(image, { limitInputPixels: 16_000_000 });
+      const thumbnail = await (size === "icon"
+        ? source.resize(48, 48, { fit: "cover" })
+        : source.resize(320, 420, { fit: "inside", withoutEnlargement: true }))
         .jpeg({ quality: 72 })
         .toBuffer();
       return new Response(Uint8Array.from(thumbnail), { headers: imageHeaders });

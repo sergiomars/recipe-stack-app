@@ -31,6 +31,7 @@ let nextId = 1;
 let adminMode = false;
 let photoTableMissing = false;
 let heldLists = null;
+let dashboardMenus = false;
 
 function releaseLists() {
   heldLists?.release();
@@ -67,6 +68,11 @@ createServer(async (req, res) => {
       nextId = 1;
       adminMode = false;
       photoTableMissing = false;
+      dashboardMenus = false;
+      return noContent();
+    }
+    if (method === "POST" && pathname === "/__test/dashboard-menus") {
+      dashboardMenus = true;
       return noContent();
     }
     if (method === "POST" && pathname === "/__test/photo-table-missing") {
@@ -101,6 +107,9 @@ createServer(async (req, res) => {
       }
       return json([{ id: "00000000-0000-4000-8000-000000000201", name: "Packliste" }]);
     }
+    if (method === "GET" && table === "recipe_stack" && dashboardMenus) {
+      return json(Object.entries(recipes).map(([id, recipe]) => ({ recipe: { id, title: recipe.title } })));
+    }
     if (method === "GET" && emptyTables.has(table)) return json([]);
     const viewer = req.headers.authorization?.endsWith(".c2ln") ? user.id : null;
     const service = req.headers.authorization === "Bearer local-playwright-service-key";
@@ -109,7 +118,9 @@ createServer(async (req, res) => {
     if (table === "recipe_photos") {
       if (photoTableMissing) return json({ code: "PGRST205", message: "Table not found" }, 404);
       if (method === "GET" && searchParams.get("select") === "recipe_id,revision") {
+        const ids = searchParams.get("recipe_id")?.match(/^in\.\((.*)\)$/)?.[1].split(",");
         return json([...photos.values()].filter(photo => {
+          if (ids && !ids.includes(photo.recipe_id)) return false;
           const recipe = recipeForPhoto(photo.recipe_id);
           return recipe && (recipe.is_published || recipe.created_by === viewer);
         }).map(({ recipe_id, revision }) => ({ recipe_id, revision })));
