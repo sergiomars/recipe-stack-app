@@ -269,6 +269,24 @@ test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei
   await chooseRecipePhoto(page, "orange", 640);
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
   await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await expect(await request.post("http://127.0.0.1:3121/__test/dashboard-menus")).toBeOK();
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto("/");
+    const menus = page.locator('section[aria-labelledby="dashboard-menu-title"]');
+    const menu = menus.getByRole("link", { name: "Omeletten", exact: true });
+    const thumbnail = menu.locator("img");
+    await expect(thumbnail).toBeVisible();
+    await expect(thumbnail).toHaveAttribute("src", /&size=icon$/);
+    await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
+    const imageBox = (await thumbnail.boundingBox())!;
+    const titleBox = (await menu.getByText("Omeletten", { exact: true }).boundingBox())!;
+    expect(imageBox.width).toBe(24);
+    expect(imageBox.x + imageBox.width).toBeLessThan(titleBox.x);
+    const noPhotoMenu = menus.getByRole("link", { name: "Zitronenkuchen", exact: true });
+    await expect(noPhotoMenu.locator("svg")).toBeVisible();
+    await expect(noPhotoMenu.locator("img")).toHaveCount(0);
+  }
   await context.clearCookies();
 
   for (const width of [320, 1280]) {

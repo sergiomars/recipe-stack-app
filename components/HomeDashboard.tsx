@@ -6,6 +6,7 @@ import { relationArray } from "@/lib/relations";
 import { calendarDurationLabel } from "@/lib/calendar-format";
 import { DASHBOARD_AGENDA_LIMIT, DASHBOARD_TIME_ZONE, dashboardAgendaPreview, dashboardDateKey, dashboardMealSlots, dashboardDates, dashboardMenuRows, makeShoppingOverview, sortDashboardMeals, type DashboardMealSlot } from "@/lib/home-dashboard";
 import type { ShoppingCategory } from "@/lib/shopping-categories";
+import { recipePhotoUrl } from "@/lib/recipe-photo";
 import styles from "./HomeDashboard.module.css";
 
 type Recipe = { id: string; title: string };
@@ -71,17 +72,38 @@ function CardLoading() {
   return <p className={styles.empty} role="status">Wird geladen …</p>;
 }
 
-async function MenuDetails({ queries, dayLabel }: { queries: DashboardQueries; dayLabel: DayLabel }) {
+function MenuPhotoPlaceholder() {
+  return <span className={styles.mealPhoto} aria-hidden="true"><Icon name="book" /></span>;
+}
+
+async function MenuPhoto({ id, photos }: { id: string; photos: Promise<Map<string, string>> }) {
+  const revision = (await photos).get(id);
+  return revision
+    ? <img className={styles.mealPhoto} src={recipePhotoUrl(id, revision, "icon")} width={24} height={24} alt="" loading="lazy" decoding="async" />
+    : <MenuPhotoPlaceholder />;
+}
+
+async function MenuDetails({ queries, dayLabel, supabase }: { queries: DashboardQueries; dayLabel: DayLabel; supabase: Supabase }) {
   const [calendar, stack] = await Promise.all([queries.calendar, queries.stack]);
   const assignments = mealAssignments(calendar.data);
   const stackRecipes = (stack.data ?? []).flatMap(row => relationArray(row.recipe)) as Recipe[];
   const stackCount = stack.count ?? stackRecipes.length;
   const menus = dashboardMenuRows(assignments, stackRecipes, DASHBOARD_MENU_LIMIT);
+  // Only ask for metadata for displayed rows; render names and placeholders without waiting.
+  const photos = menus.length
+    ? Promise.resolve(supabase.from("recipe_photos").select("recipe_id,revision")
+      .in("recipe_id", menus.map(menu => menu.id)).abortSignal(AbortSignal.timeout(2500)))
+      .then(({ data }) => new Map<string, string>((data ?? []).map(row => [row.recipe_id, row.revision])))
+      .catch(() => new Map<string, string>())
+    : Promise.resolve(new Map<string, string>());
 
   return <>
     {menus.length > 0 && <ul className={styles.meals}>{menus.map(menu =>
       <li key={menu.id}>
-        <Link href={`/recipes/${menu.id}`}>{menu.title}</Link>
+        <Link href={`/recipes/${menu.id}`}>
+          <Suspense fallback={<MenuPhotoPlaceholder />}><MenuPhoto id={menu.id} photos={photos} /></Suspense>
+          <span>{menu.title}</span>
+        </Link>
         {menu.scheduled && <span className={styles.mealSchedule}>
           <time dateTime={menu.scheduled.plan_date}>{dayLabel(menu.scheduled.plan_date)}</time>
           <span aria-hidden="true"> · </span>{dashboardMealSlots[menu.scheduled.meal_type]}
@@ -207,7 +229,7 @@ export default function HomeDashboard({ supabase, user }: { supabase: Supabase; 
       <section className={styles.card} aria-labelledby="dashboard-menu-title">
         <CardHeading id="dashboard-menu-title" title="Geplante Menüs" icon="calendar" />
         <Suspense fallback={<CardLoading />}>
-          <MenuDetails queries={queries} dayLabel={dayLabel} />
+          <MenuDetails queries={queries} dayLabel={dayLabel} supabase={supabase} />
         </Suspense>
       </section>
 

@@ -119,7 +119,10 @@
 .meals li + li { border-top: 1px solid var(--line); }
 .mealSchedule { flex: 0 0 auto; color: var(--ink-soft); font-size: .79rem; }
 .mealSchedule time { color: #086a5e; font-weight: 750; }
-.meals a { flex: 0 1 auto; min-width: 0; color: var(--teal-950); font-weight: 750; overflow-wrap: anywhere; }
+.meals a { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; color: var(--teal-950); font-weight: 750; overflow-wrap: anywhere; }
+.meals a > span { min-width: 0; }
+.mealPhoto { display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 6px; object-fit: cover; background: var(--teal-50); color: var(--teal-800); }
+.mealPhoto svg { width: 14px; height: 14px; }
 .meals a:hover { text-decoration: underline; text-underline-offset: .18em; }
 .note { margin: 9px 0 0; color: var(--ink-soft); font-size: .82rem; }
 
