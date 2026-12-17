@@ -10,6 +10,7 @@ import { compareAlphabetically } from "@/lib/alphabetical";
 import { RECIPE_BASE_SERVINGS } from "@/lib/recipe-portions";
 import { recipeShoppingIngredient } from "@/lib/shopping-quantity";
 import AddToShopping from "@/components/AddToShopping";
+import RecipeCardPhoto from "@/components/RecipeCardPhoto";
 
 type Ingredient = { recipe_id: string; name: string; amount: string | null; unit: string | null };
 type Item = { id: number; position: number; servings: number; recipe: { id: string; title: string; ingredients: Ingredient[] } };
@@ -32,6 +33,7 @@ function ingredientAmount(ingredient: Ingredient, servings: number) {
 export default function Stack() {
   const supabase = useMemo(() => createClient(), []);
   const [items, setItems] = useState<Item[]>([]);
+  const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [mealPlans, setMealPlans] = useState<MealPlan[]>([]);
   const [busy, setBusy] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -58,6 +60,22 @@ export default function Stack() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  const photoIds = items.map(item => item.recipe.id).join(",");
+  useEffect(() => {
+    if (!photoIds) return;
+    let active = true;
+    const ids = photoIds.split(",");
+    // Limit the URL length for larger menu collections and never delay the cards.
+    const batches = Array.from({ length: Math.ceil(ids.length / 100) }, (_, index) => ids.slice(index * 100, (index + 1) * 100));
+    void Promise.all(batches.map(batch => supabase.from("recipe_photos").select("recipe_id,revision")
+      .in("recipe_id", batch).abortSignal(AbortSignal.timeout(2500))))
+      .then(results => {
+        if (active) setPhotos(new Map(results.flatMap(({ data }) => (data ?? []).map(row => [row.recipe_id, row.revision] as const))));
+      })
+      .catch(() => { if (active) setPhotos(new Map()); });
+    return () => { active = false; };
+  }, [photoIds, supabase]);
 
   async function remove(id: number) {
     const { error } = await supabase.from("recipe_stack").delete().eq("id", id);
@@ -102,12 +120,15 @@ export default function Stack() {
     <div className="space" /><div className="grid">{items.map(item => {
       const plans = mealPlans.filter(plan => plan.recipe_id === item.recipe.id);
       const ingredients = [...item.recipe.ingredients].sort((a, b) => compareAlphabetically(a.name, b.name));
-      return <article className="card menu-recipe-card" key={item.id}>
-        <h3 className="menu-recipe-title"><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
-        <div className="menu-servings-control"><div className="menu-servings-copy"><span>Personen</span><strong>{item.servings}</strong></div><div className="row"><button className="icon-button" onClick={() => void adjustServings(item, -1)} disabled={updatingId === item.id || item.servings <= 1} aria-label="Personenzahl verringern" title="Personenzahl verringern">−</button><button className="icon-button" onClick={() => void adjustServings(item, 1)} disabled={updatingId === item.id || item.servings >= 99} aria-label="Personenzahl erhöhen" title="Personenzahl erhöhen">+</button></div></div>
-        {ingredients.length > 0 && <details className="menu-scaled-ingredients"><summary><strong>Zutaten</strong><span>{ingredients.length} · für {item.servings} {item.servings === 1 ? "Person" : "Personen"}</span></summary><ul>{ingredients.map((ingredient, ingredientIndex) => <li key={`${ingredient.recipe_id}-${ingredientIndex}`}>{ingredientAmount(ingredient, item.servings)}</li>)}</ul></details>}
-        {plans.length > 0 && <div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan => <span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}
-        <div className="stack-actions"><AddToShopping recipeId={item.recipe.id} servings={item.servings} /><button className="btn secondary" onClick={() => void remove(item.id)}>Aus Menüs entfernen</button></div>
+      return <article className="card menu-recipe-card recipe-card-layout" key={item.id}>
+        <RecipeCardPhoto id={item.recipe.id} title={item.recipe.title} revision={photos.get(item.recipe.id)} />
+        <div className="recipe-card-body">
+          <h3 className="menu-recipe-title"><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
+          <div className="menu-servings-control"><div className="menu-servings-copy"><span>Personen</span><strong>{item.servings}</strong></div><div className="row"><button className="icon-button" onClick={() => void adjustServings(item, -1)} disabled={updatingId === item.id || item.servings <= 1} aria-label="Personenzahl verringern" title="Personenzahl verringern">−</button><button className="icon-button" onClick={() => void adjustServings(item, 1)} disabled={updatingId === item.id || item.servings >= 99} aria-label="Personenzahl erhöhen" title="Personenzahl erhöhen">+</button></div></div>
+          {ingredients.length > 0 && <details className="menu-scaled-ingredients"><summary><strong>Zutaten</strong><span>{ingredients.length} · für {item.servings} {item.servings === 1 ? "Person" : "Personen"}</span></summary><ul>{ingredients.map((ingredient, ingredientIndex) => <li key={`${ingredient.recipe_id}-${ingredientIndex}`}>{ingredientAmount(ingredient, item.servings)}</li>)}</ul></details>}
+          {plans.length > 0 && <div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan => <span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}
+          <div className="stack-actions"><AddToShopping recipeId={item.recipe.id} servings={item.servings} /><button className="btn secondary" onClick={() => void remove(item.id)}>Aus Menüs entfernen</button></div>
+        </div>
       </article>;
     })}</div>
     {!items.length && <div className="card">Noch keine Menüs geplant. Öffne ein Rezept und plane es ein.</div>}

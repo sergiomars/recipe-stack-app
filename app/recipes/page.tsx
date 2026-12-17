@@ -7,24 +7,20 @@ import AddToStack from "@/components/AddToStack";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import RecipesToolbar from "@/components/RecipesToolbar";
 import { readRecipeQuery, recipeTitleMatches } from "@/lib/recipe-search";
-import { recipePhotoUrl } from "@/lib/recipe-photo";
+import RecipeCardPhoto from "@/components/RecipeCardPhoto";
 
 export const dynamic = "force-dynamic";
 
 type PhotoRevisions = Promise<Map<string, string>>;
 
 async function RecipeThumbnail({ id, title, revisions }: { id: string; title: string; revisions: PhotoRevisions }) {
-  const revision = (await revisions).get(id);
-  if (!revision) return null;
-  return <Link href={`/recipes/${id}`} className="recipe-card-photo" aria-label={`Rezept öffnen: ${title}`}>
-    <img src={recipePhotoUrl(id, revision, "thumbnail")} alt="" loading="lazy" decoding="async" />
-  </Link>;
+  return <RecipeCardPhoto id={id} title={title} revision={(await revisions).get(id)} />;
 }
 
 function RecipeCard({ recipe, favorite, canFavorite, isOwner, revisions }: { recipe: any; favorite: boolean; canFavorite: boolean; isOwner: boolean; revisions: PhotoRevisions }) {
   const creatorLabel = recipe.created_by && !isOwner ? recipe.created_by_name ? `Erstellt von ${recipe.created_by_name}` : "Community-Rezept" : null;
-  return <article className="card recipe-card">
-    <Suspense fallback={null}><RecipeThumbnail id={recipe.id} title={recipe.title} revisions={revisions} /></Suspense>
+  return <article className="card recipe-card recipe-card-layout">
+    <Suspense fallback={<RecipeCardPhoto id={recipe.id} title={recipe.title} />}><RecipeThumbnail id={recipe.id} title={recipe.title} revisions={revisions} /></Suspense>
     <div className="recipe-card-body">
       <div className="recipe-card-top">
         <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>

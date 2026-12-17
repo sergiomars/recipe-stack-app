@@ -262,7 +262,7 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
 });
 
-test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei Rezepten ohne Foto", async ({ page, context, request }) => {
+test("Menü- und Rezeptkarten nutzen die volle Kartenhöhe für Fotos und Platzhalter", async ({ page, context, request }) => {
   await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
   await page.goto("/admin/recipes");
   await page.locator("li").filter({ hasText: "Omeletten" }).getByRole("button", { name: "Bearbeiten" }).tap();
@@ -286,6 +286,25 @@ test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei
     const noPhotoMenu = menus.getByRole("link", { name: "Zitronenkuchen", exact: true });
     await expect(noPhotoMenu.locator("svg")).toBeVisible();
     await expect(noPhotoMenu.locator("img")).toHaveCount(0);
+  }
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto("/stack");
+    const withPhoto = page.locator(".menu-recipe-card").filter({ has: page.getByRole("heading", { name: "Omeletten" }) });
+    const withoutPhoto = page.locator(".menu-recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen" }) });
+    await expect(withPhoto.locator(".recipe-card-photo img")).toBeVisible();
+    await expect.poll(() => withPhoto.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
+    await expect(withoutPhoto.locator(".recipe-card-photo-placeholder svg")).toBeVisible();
+    for (const card of [withPhoto, withoutPhoto]) {
+      const panel = (await card.locator(".recipe-card-photo").boundingBox())!;
+      const body = (await card.locator(".recipe-card-body").boundingBox())!;
+      const row = (await card.boundingBox())!;
+      expect(panel.x + panel.width).toBeLessThanOrEqual(body.x);
+      expect(panel.width).toBeCloseTo(Math.min(148, Math.max(84, (row.width - 2) * 0.34)), 0);
+      expect(Math.abs(row.height - panel.height)).toBeLessThanOrEqual(2);
+      expect(await card.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(Math.ceil(row.width));
+      await expect(card.getByRole("button", { name: "Zutaten einkaufen", exact: true })).toBeVisible();
+    }
   }
   await context.clearCookies();
 
@@ -313,6 +332,12 @@ test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei
     const noPhoto = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen" }) });
     await expect(noPhoto).toBeVisible();
     await expect(noPhoto.locator("img")).toHaveCount(0);
+    const placeholder = noPhoto.locator(".recipe-card-photo-placeholder");
+    await expect(placeholder.locator("svg")).toBeVisible();
+    const placeholderBox = (await placeholder.boundingBox())!;
+    const noPhotoBox = (await noPhoto.boundingBox())!;
+    expect(placeholderBox.width).toBe(imageBox.width);
+    expect(Math.abs(placeholderBox.height - noPhotoBox.height)).toBeLessThanOrEqual(2);
   }
 
   // Deploying the list change before the SQL migration must not break recipes.
@@ -320,4 +345,5 @@ test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei
   await page.goto("/recipes");
   await expect(page.getByRole("heading", { name: "Omeletten" })).toBeVisible();
   await expect(page.locator(".recipe-card img")).toHaveCount(0);
+  await expect(page.locator(".recipe-card-photo-placeholder")).toHaveCount(2);
 });
