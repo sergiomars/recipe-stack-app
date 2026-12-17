@@ -160,7 +160,8 @@ createServer(async (req, res) => {
       if (!id) return json([...Object.entries(recipes).map(([id, recipe]) => ({
         id, title: recipe.title, description: "Playwright-Testrezept", created_by: null,
         is_published: true, ingredients: [{ id: 1, ...recipe.ingredient }], steps: [], categories: [],
-      })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)]);
+      })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)
+        .map(recipe => ({ ingredients: [], steps: [], categories: [], ...recipe }))]);
       const own = ownRecipes.get(id);
       if (searchParams.get("is_published") === "eq.true") {
         const candidate = own ?? (recipes[id] && { ...recipes[id], is_published: true });
