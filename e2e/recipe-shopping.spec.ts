@@ -63,17 +63,35 @@ for (const { recipeId, title, name, initial, increased, afterTwoDecreases } of c
   });
 }
 
-test("In Menüs ist Zutaten einkaufen die hervorgehobene Aktion", async ({ page, baseURL }) => {
-  await page.route(/\/rest\/v1\/recipe_stack\?/, route => route.fulfill({
+test("In Menüs bleiben Einkauf und Kalender sichtbar, aber keine Tags", async ({ page, baseURL }) => {
+  const recipeId = "00000000-0000-4000-8000-000000000102";
+  await page.route(/\/rest\/v1\/recipe_stack\?/, route => {
+    expect(new URL(route.request().url()).searchParams.get("select")).not.toContain("recipe_categories");
+    return route.fulfill({
+      headers: { "access-control-allow-origin": baseURL! },
+      json: [{
+        id: 1, position: 1, servings: 8,
+        recipe: { id: recipeId, title: "Zitronenkuchen", categories: [
+          { category: { name: "Dessert", kind: "type" } },
+          { category: { name: "Schweiz", kind: "origin" } },
+        ] },
+      }],
+    });
+  });
+  await page.route(/\/rest\/v1\/calendar_meals\?/, route => route.fulfill({
     headers: { "access-control-allow-origin": baseURL! },
-    json: [{
-      id: 1, position: 1, servings: 8,
-      recipe: { id: "00000000-0000-4000-8000-000000000102", title: "Zitronenkuchen", categories: [] },
-    }],
+    json: [{ recipe_id: recipeId, plan_date: "2099-12-15", meal_type: "evening" }],
   }));
   await page.goto("/stack");
   const card = page.locator(".menu-recipe-card").filter({ hasText: "Zitronenkuchen" });
   const shop = card.getByRole("button", { name: "Zutaten einkaufen", exact: true });
+  await expect(card.getByRole("heading", { name: "Zitronenkuchen" })).toBeVisible();
+  await expect(card.getByText("Dessert", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("Schweiz", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("#1", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("Im Kalender", { exact: true })).toBeVisible();
+  await expect(card.getByText(/Abends/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Personenzahl erhöhen" })).toBeEnabled();
   await expect(shop).toHaveCSS("background-image", /linear-gradient/);
   await expect(card.getByRole("button", { name: "Aus Menüs entfernen", exact: true })).toHaveCSS("background-image", "none");
 
