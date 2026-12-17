@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import AuthGate from "@/components/AuthGate";
-import { relationArray } from "@/lib/relations";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems } from "@/lib/shopping-items";
 import { compareAlphabetically } from "@/lib/alphabetical";
@@ -13,8 +12,7 @@ import { recipeShoppingIngredient } from "@/lib/shopping-quantity";
 import AddToShopping from "@/components/AddToShopping";
 
 type Ingredient = { recipe_id: string; name: string; amount: string | null; unit: string | null };
-type CategoryLink = { category: { name: string; kind: string } | { name: string; kind: string }[] | null };
-type Item = { id: number; position: number; servings: number; recipe: { id: string; title: string; categories: CategoryLink[]; ingredients: Ingredient[] } };
+type Item = { id: number; position: number; servings: number; recipe: { id: string; title: string; ingredients: Ingredient[] } };
 type StackRow = { id: number; position: number; servings: number | null; recipe: Omit<Item["recipe"], "ingredients"> };
 type MealPlan = { recipe_id: string; plan_date: string; meal_type: "morning" | "lunch" | "evening" };
 const mealLabels = { morning: "Morgens", lunch: "Mittags", evening: "Abends" };
@@ -40,7 +38,7 @@ export default function Stack() {
 
   async function load() {
     const { data, error } = await supabase.from("recipe_stack")
-      .select("id,position,servings,recipe:recipes!inner(id,title,categories:recipe_category_links(category:recipe_categories(name,kind)))")
+      .select("id,position,servings,recipe:recipes!inner(id,title)")
       .order("position");
     if (error) { showToast(`Menüs konnten nicht geladen werden: ${error.message}`, "error"); return; }
     const rows = (data ?? []) as unknown as StackRow[];
@@ -101,14 +99,11 @@ export default function Stack() {
   return <AuthGate><main className="container">
     <h1>Deine Menüs</h1><p className="muted">Passe die Personenzahl pro Menü an. Die Rezeptvorlage bleibt auf 4 Personen ausgelegt.</p>
     <div className="row"><button className="btn" onClick={addStackToShopping} disabled={busy || !items.length}>{busy ? "Wird hinzugefügt…" : "Alle Zutaten zum Einkauf hinzufügen"}</button><Link className="btn secondary" href="/shopping">Einkaufsliste öffnen</Link></div>
-    <div className="space" /><div className="grid">{items.map((item, index) => {
+    <div className="space" /><div className="grid">{items.map(item => {
       const plans = mealPlans.filter(plan => plan.recipe_id === item.recipe.id);
-      const categories = item.recipe.categories.flatMap(link => relationArray(link.category));
       const ingredients = [...item.recipe.ingredients].sort((a, b) => compareAlphabetically(a.name, b.name));
       return <article className="card menu-recipe-card" key={item.id}>
-        <div className="menu-recipe-header"><span className="badge">#{index + 1}</span><div className="menu-recipe-heading-copy"><h3><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
-          {!!categories.length && <div className="menu-recipe-tags">{categories.map((category, categoryIndex) => <span className="menu-recipe-tag" key={`${category.kind}-${categoryIndex}`}><small>{category.kind === "type" ? "Art" : "Herkunft"}</small>{category.name}</span>)}</div>}
-        </div></div>
+        <h3 className="menu-recipe-title"><Link href={`/recipes/${item.recipe.id}`}>{item.recipe.title}</Link></h3>
         <div className="menu-servings-control"><div className="menu-servings-copy"><span>Personen</span><strong>{item.servings}</strong></div><div className="row"><button className="icon-button" onClick={() => void adjustServings(item, -1)} disabled={updatingId === item.id || item.servings <= 1} aria-label="Personenzahl verringern" title="Personenzahl verringern">−</button><button className="icon-button" onClick={() => void adjustServings(item, 1)} disabled={updatingId === item.id || item.servings >= 99} aria-label="Personenzahl erhöhen" title="Personenzahl erhöhen">+</button></div></div>
         {ingredients.length > 0 && <details className="menu-scaled-ingredients"><summary><strong>Zutaten</strong><span>{ingredients.length} · für {item.servings} {item.servings === 1 ? "Person" : "Personen"}</span></summary><ul>{ingredients.map((ingredient, ingredientIndex) => <li key={`${ingredient.recipe_id}-${ingredientIndex}`}>{ingredientAmount(ingredient, item.servings)}</li>)}</ul></details>}
         {plans.length > 0 && <div className="stack-calendar-plans"><span>Im Kalender</span><div>{plans.map(plan => <span className="stack-calendar-plan" key={`${plan.plan_date}-${plan.meal_type}`}>{mealDateLabel(plan.plan_date)} · {mealLabels[plan.meal_type]}</span>)}</div></div>}
