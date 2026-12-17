@@ -114,10 +114,10 @@ export default function Stack() {
     setBusy(false);
   }
 
-  return <AuthGate><main className="container">
+  return <AuthGate><main className="container recipe-overview">
     <h1>Deine Menüs</h1><p className="muted">Passe die Personenzahl pro Menü an. Die Rezeptvorlage bleibt auf 4 Personen ausgelegt.</p>
     <div className="row"><button className="btn" onClick={addStackToShopping} disabled={busy || !items.length}>{busy ? "Wird hinzugefügt…" : "Alle Zutaten zum Einkauf hinzufügen"}</button><Link className="btn secondary" href="/shopping">Einkaufsliste öffnen</Link></div>
-    <div className="space" /><div className="grid">{items.map(item => {
+    <div className="space" /><div className="grid recipe-overview-grid">{items.map(item => {
       const plans = mealPlans.filter(plan => plan.recipe_id === item.recipe.id);
       const ingredients = [...item.recipe.ingredients].sort((a, b) => compareAlphabetically(a.name, b.name));
       return <article className="card menu-recipe-card recipe-card-layout" key={item.id}>

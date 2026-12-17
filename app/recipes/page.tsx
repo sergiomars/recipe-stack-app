@@ -80,19 +80,19 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const otherRecipes = filteredRecipes.filter(recipe => !favoriteIds.has(recipe.id)).sort((a, b) => compareAlphabetically(a.title, b.title));
 
   return (
-    <main className="container">
+    <main className="container recipe-overview">
       {error && <div className="card" role="alert">Rezepte konnten nicht geladen werden: {error.message}</div>}
       {user && <section className="recipe-section">
         <div className="section-heading recipes-section-heading recipes-favorites-heading"><div><h2>Deine Favoriten</h2><p>Deine gespeicherten Lieblingsrezepte.</p></div><RecipesToolbar recipeQuery={recipeQuery} categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe showPrivateRecipesFilter privateRecipesOnly={privateRecipesOnly} /></div>
         {favoritesError && <div className="card" role="alert">Favoriten konnten nicht geladen werden: {favoritesError}</div>}
-        {favoriteRecipes.length ? <div className="grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{recipeQuery ? "Keine passenden Favoriten." : privateRecipesOnly ? "Keine privaten Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
+        {favoriteRecipes.length ? <div className="grid recipe-overview-grid">{favoriteRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite canFavorite isOwner={recipe.created_by === user.id} />)}</div> : <div className="card muted">{recipeQuery ? "Keine passenden Favoriten." : privateRecipesOnly ? "Keine privaten Favoriten gefunden." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Favoriten mit diesen Filtern." : "Noch keine Favoriten. Tippe bei einem Rezept auf ☆, um es hier zu speichern."}</div>}
       </section>}
       <section className="recipe-section">
         <div className={`section-heading recipes-section-heading${user ? " recipes-all-heading" : ""}`}>
           <div><h2>Alle Rezepte</h2></div>
           {!user && <RecipesToolbar recipeQuery={recipeQuery} categories={categoryOptions} selectedTypeIds={selectedTypeIds} selectedOriginIds={selectedOriginIds} canCreateRecipe={false} showPrivateRecipesFilter={false} privateRecipesOnly={false} />}
         </div>
-        <div className="grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
+        <div className="grid recipe-overview-grid">{otherRecipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} revisions={revisions} favorite={false} canFavorite={Boolean(user)} isOwner={Boolean(user && recipe.created_by === user.id)} />)}</div>
       </section>
       {!error && !filteredRecipes.length && <div className="card">{recipeQuery ? "Keine passenden Rezepte gefunden." : privateRecipesOnly ? "Du hast keine privaten Rezepte." : selectedTypeIds.length || selectedOriginIds.length ? "Keine Rezepte mit diesen Filtern." : user ? <>Noch keine Rezepte. <Link href="/recipes/new"><u>Erstes Rezept anlegen</u></Link></> : "Noch keine Rezepte vorhanden."}</div>}
       {user && <div className="hidden-recipes-entry"><Link href="/recipes/hidden">Ausgeblendete Rezepte verwalten <span aria-hidden="true">→</span></Link></div>}
