@@ -108,7 +108,7 @@ createServer(async (req, res) => {
       return json([{ id: "00000000-0000-4000-8000-000000000201", name: "Packliste" }]);
     }
     if (method === "GET" && table === "recipe_stack" && dashboardMenus) {
-      return json(Object.entries(recipes).map(([id, recipe]) => ({ recipe: { id, title: recipe.title } })));
+      return json(Object.entries(recipes).map(([id, recipe], index) => ({ id: index + 1, position: index + 1, servings: 4, recipe: { id, title: recipe.title } })));
     }
     if (method === "GET" && emptyTables.has(table)) return json([]);
     const viewer = req.headers.authorization?.endsWith(".c2ln") ? user.id : null;
