@@ -1,6 +1,8 @@
 import sharp from "sharp";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { requireAdminApi } from "@/lib/admin-api";
+import { isRecipePhotoId, PHOTO_IMPORT_MAX_TITLE } from "@/lib/recipe-photo-import";
 import { isRecipeJpeg, RECIPE_PHOTO_MAX_BYTES } from "@/lib/recipe-photo";
 
 type Params = { params: Promise<{ id: string }> };
@@ -33,14 +35,10 @@ export async function GET(request: Request, { params }: Params) {
   return new Response(image, { headers: imageHeaders });
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function readJpeg(request: Request): Promise<Uint8Array | Response> {
   if (request.headers.get("content-type") !== "image/jpeg") {
     return NextResponse.json({ error: "Ein JPEG-Foto ist erforderlich." }, { status: 415 });
   }
-  const { id } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return new Response(null, { status: 401 });
   if (Number(request.headers.get("content-length")) > RECIPE_PHOTO_MAX_BYTES) {
     return new Response(null, { status: 413 });
   }
@@ -61,6 +59,50 @@ export async function PUT(request: Request, { params }: Params) {
   }
   const jpeg = bytes.subarray(0, length);
   if (!isRecipeJpeg(jpeg)) return new Response(null, { status: 400 });
+  return jpeg;
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const { context, response } = await requireAdminApi();
+  if (!context) return response;
+  const { id } = await params;
+  const title = new URL(request.url).searchParams.get("title");
+  if (!isRecipePhotoId(id) || !title?.trim() || title.length > PHOTO_IMPORT_MAX_TITLE) {
+    return new Response(null, { status: 400 });
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data: recipe, error: lookupError } = await supabase.from("recipes")
+    .select("id").eq("id", id).eq("title", title).eq("is_published", true).maybeSingle();
+  if (lookupError) return new Response(null, { status: 500 });
+  if (!recipe) return new Response(null, { status: 404 });
+
+  const jpeg = await readJpeg(request);
+  if (jpeg instanceof Response) return jpeg;
+  // Decode before storing and remove embedded metadata. Never update an existing row.
+  let cleaned: Buffer;
+  try {
+    cleaned = await sharp(jpeg, { limitInputPixels: 16_000_000 }).autoOrient()
+      .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 82 }).toBuffer();
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (!isRecipeJpeg(cleaned)) return new Response(null, { status: 413 });
+  const { error } = await supabase.from("recipe_photos")
+    .insert({ recipe_id: id, jpeg: `\\x${cleaned.toString("hex")}`, revision: crypto.randomUUID() });
+  if (error) {
+    return new Response(null, { status: error.code === "23505" ? 409 : error.code === "42501" ? 403 : 500 });
+  }
+  return new Response(null, { status: 201 });
+}
+
+export async function PUT(request: Request, { params }: Params) {
+  const { id } = await params;
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return new Response(null, { status: 401 });
+  const jpeg = await readJpeg(request);
+  if (jpeg instanceof Response) return jpeg;
   const { error } = await supabase.from("recipe_photos")
     .upsert({ recipe_id: id, jpeg: `\\x${Buffer.from(jpeg).toString("hex")}`, revision: crypto.randomUUID() });
   if (error) return new Response(null, { status: error.code === "42501" ? 403 : 500 });

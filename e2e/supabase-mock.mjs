@@ -128,6 +128,9 @@ createServer(async (req, res) => {
       if (method === "POST") {
         const photo = await body(req);
         if (!canWritePhoto(recipeForPhoto(photo.recipe_id))) return json({ code: "42501" }, 403);
+        if (photos.has(photo.recipe_id) && !req.headers.prefer?.includes("resolution=merge-duplicates")) {
+          return json({ code: "23505", message: "Foto bereits vorhanden" }, 409);
+        }
         photos.set(photo.recipe_id, photo);
         return noContent();
       }
@@ -159,6 +162,10 @@ createServer(async (req, res) => {
         is_published: true, ingredients: [{ id: 1, ...recipe.ingredient }], steps: [], categories: [],
       })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)]);
       const own = ownRecipes.get(id);
+      if (searchParams.get("is_published") === "eq.true") {
+        const candidate = own ?? (recipes[id] && { ...recipes[id], is_published: true });
+        return json(candidate?.is_published && searchParams.get("title") === "eq." + candidate.title ? [{ id }] : []);
+      }
       if (own) return req.headers.authorization === "Bearer local-playwright-service-key" || viewer === own.created_by || own.is_published
         ? json(req.headers.accept === "application/vnd.pgrst.object+json" ? own : [own]) : json([], 200);
       const recipe = recipes[id];
