@@ -23,12 +23,12 @@ function RecipeCard({ recipe, favorite, canFavorite, isOwner, revisions }: { rec
     <Suspense fallback={<RecipeCardPhoto id={recipe.id} title={recipe.title} />}><RecipeThumbnail id={recipe.id} title={recipe.title} revisions={revisions} /></Suspense>
     <div className="recipe-card-body">
       <div className="recipe-card-top">
-        <Link href={`/recipes/${recipe.id}`} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>
+        <Link href={`/recipes/${recipe.id}`} prefetch={false} className="recipe-card-title-link"><h3>{recipe.title}</h3></Link>
         {canFavorite && <FavoriteButton recipeId={recipe.id} initialFavorite={favorite} />}
       </div>
-      <Link href={`/recipes/${recipe.id}`} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
+      <Link href={`/recipes/${recipe.id}`} prefetch={false} className="recipe-card-link"><p className="muted">{recipe.description || "Keine Beschreibung."}</p></Link>
       {creatorLabel && <p className="recipe-card-author muted">{creatorLabel}</p>}
-      <div className="recipe-card-actions"><AddToStack recipeId={recipe.id} />{isOwner && <Link className="btn secondary" href={`/recipes/${recipe.id}/edit`}>Bearbeiten</Link>}</div>
+      <div className="recipe-card-actions"><AddToStack recipeId={recipe.id} />{isOwner && <Link prefetch={false} className="btn secondary" href={`/recipes/${recipe.id}/edit`}>Bearbeiten</Link>}</div>
     </div>
   </article>;
 }

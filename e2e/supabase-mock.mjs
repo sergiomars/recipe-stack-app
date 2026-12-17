@@ -32,6 +32,7 @@ let adminMode = false;
 let photoTableMissing = false;
 let heldLists = null;
 let dashboardMenus = false;
+let extraRecipes = false;
 
 function releaseLists() {
   heldLists?.release();
@@ -69,6 +70,11 @@ createServer(async (req, res) => {
       adminMode = false;
       photoTableMissing = false;
       dashboardMenus = false;
+      extraRecipes = false;
+      return noContent();
+    }
+    if (method === "POST" && pathname === "/__test/extra-recipes") {
+      extraRecipes = true;
       return noContent();
     }
     if (method === "POST" && pathname === "/__test/dashboard-menus") {
@@ -160,7 +166,11 @@ createServer(async (req, res) => {
       if (!id) return json([...Object.entries(recipes).map(([id, recipe]) => ({
         id, title: recipe.title, description: "Playwright-Testrezept", created_by: null,
         is_published: true, ingredients: [{ id: 1, ...recipe.ingredient }], steps: [], categories: [],
-      })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)
+      })), ...(extraRecipes ? Array.from({ length: 20 }, (_, index) => ({
+        id: "00000000-0000-4000-8000-" + String(index + 300).padStart(12, "0"),
+        title: "Platzhalter-Rezept " + index, description: "Testrezept", created_by: null,
+        is_published: true, ingredients: [], steps: [], categories: [],
+      })) : []), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)
         .map(recipe => ({ ingredients: [], steps: [], categories: [], ...recipe }))]);
       const own = ownRecipes.get(id);
       if (searchParams.get("is_published") === "eq.true") {
