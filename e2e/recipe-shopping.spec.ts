@@ -262,3 +262,44 @@ test("Rezeptliste zeigt Fotos in voller Kartenhöhe links, ohne leere Spalte bei
   await expect(page.getByRole("heading", { name: "Omeletten" })).toBeVisible();
   await expect(page.locator(".recipe-card img")).toHaveCount(0);
 });
+
+test("Lieblingszutaten behalten beide Aktionen rechts auf schmalen und breiten Bildschirmen", async ({ page, baseURL }) => {
+  const headers = { "access-control-allow-origin": baseURL! };
+  const longName = "Vollkornweizenmehl aus Schweizer Bio-Anbau";
+  await page.route(/\/rest\/v1\/favorite_ingredients\?/, route => route.fulfill({ headers, json: [
+    { id: "1", name: "Milch" },
+    { id: "2", name: longName },
+  ] }));
+  await page.route(/\/rest\/v1\/shopping_items\?/, route => route.fulfill({ headers, json: [{ name: longName }] }));
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/favorite-ingredients");
+
+    let rightEdge: number | undefined;
+    for (const name of ["Milch", longName]) {
+      const row = page.locator(".favorite-ingredient-list li").filter({ hasText: name });
+      const inShopping = name === longName;
+      const add = row.getByRole("button", { name: inShopping ? "Schon im Einkauf" : "+ Einkauf", exact: true });
+      const remove = row.getByRole("button", { name: `${name} aus Lieblingszutaten entfernen`, exact: true });
+      await expect(add).toBeVisible();
+      await expect(remove).toBeVisible();
+      if (inShopping) await expect(add).toBeDisabled();
+      else await expect(add).toBeEnabled();
+
+      const nameBox = (await row.locator(".favorite-ingredient-name").boundingBox())!;
+      const addBox = (await add.boundingBox())!;
+      const removeBox = (await remove.boundingBox())!;
+      const rowBox = (await row.boundingBox())!;
+      expect(addBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
+      expect(removeBox.x).toBeGreaterThanOrEqual(addBox.x + addBox.width);
+      expect(addBox.y).toBeLessThan(nameBox.y + nameBox.height);
+      expect(nameBox.y).toBeLessThan(addBox.y + addBox.height);
+      const edge = removeBox.x + removeBox.width;
+      expect(Math.abs(edge - (rowBox.x + rowBox.width))).toBeLessThan(2);
+      if (rightEdge !== undefined) expect(Math.abs(edge - rightEdge)).toBeLessThan(2);
+      rightEdge = edge;
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
