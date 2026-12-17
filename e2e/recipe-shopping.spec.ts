@@ -262,6 +262,37 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
 });
 
+test("Desktop-Raster gibt Menü- und Rezeptkarten Platz für Text und Aktionen", async ({ browser, baseURL, request }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/dashboard-menus")).toBeOK();
+  const desktop = await browser.newPage({ baseURL, isMobile: false, hasTouch: false, viewport: { width: 1024, height: 900 } });
+  try {
+    await desktop.context().addCookies([{ name: "sb-127-auth-token", value: mockSession(), url: baseURL! }]);
+    for (const path of ["/stack", "/recipes"]) {
+      await desktop.goto(path);
+      const grid = desktop.locator(".recipe-overview-grid").last();
+      const card = grid.locator("article").filter({ has: desktop.getByRole("heading", { name: "Zitronenkuchen" }) });
+      await expect(card).toBeVisible();
+      for (const [width, columns] of [[768, 1], [900, 2], [1024, 2], [1280, 3], [1536, 3]]) {
+        await desktop.setViewportSize({ width, height: 900 });
+        await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
+        const box = (await card.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(390);
+        expect(await card.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(Math.ceil(box.width));
+        await expect(card.getByRole("heading", { name: "Zitronenkuchen" })).toBeVisible();
+        const action = card.getByRole("button", { name: path === "/stack" ? "Zutaten einkaufen" : "+ Einplanen", exact: true });
+        await expect(action).toBeVisible();
+        expect(await action.evaluate(el => {
+          const label = document.createRange();
+          label.selectNodeContents(el);
+          return label.getClientRects().length;
+        })).toBe(1);
+      }
+    }
+  } finally {
+    await desktop.close();
+  }
+});
+
 test("Menü- und Rezeptkarten nutzen die volle Kartenhöhe für Fotos und Platzhalter", async ({ page, context, request }) => {
   await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
   await page.goto("/admin/recipes");
