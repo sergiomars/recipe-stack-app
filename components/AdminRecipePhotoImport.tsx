@@ -3,10 +3,14 @@
 import { useRef, useState } from "react";
 import { parsePhotoImport, PHOTO_IMPORT_MAX_BYTES, type PhotoImportEntry } from "@/lib/recipe-photo-import";
 
-type Recipe = { id: string; title: string; is_published: boolean };
-type Result = "Gespeichert" | "Bild bereits vorhanden" | "Rezept nicht mehr öffentlich oder geändert" | "Fehlgeschlagen";
+type Recipe = { id: string; title: string };
+type Result = "Gespeichert" | "Bild bereits vorhanden" | "Rezept nicht mehr verfügbar oder geändert" | "Fehlgeschlagen";
 
-export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes: Recipe[]; disabled: boolean }) {
+export default function AdminRecipePhotoImport({ recipes, disabled, scope = "public" }: {
+  recipes: Recipe[]; disabled: boolean; scope?: "public" | "own-private";
+}) {
+  const ownPrivate = scope === "own-private";
+  const inputId = ownPrivate ? "private-recipe-photo-import" : "recipe-photo-import";
   const [entries, setEntries] = useState<PhotoImportEntry[]>([]);
   const [results, setResults] = useState<Record<string, Result>>({});
   const [error, setError] = useState("");
@@ -14,12 +18,12 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
   const run = useRef(false);
   const fileSelection = useRef(0);
   const eligible = entries.filter(entry =>
-    recipes.some(recipe => recipe.is_published && recipe.id === entry.id && recipe.title === entry.title));
+    recipes.some(recipe => recipe.id === entry.id && recipe.title === entry.title));
   const eligibleIds = new Set(eligible.map(entry => entry.id));
   const pending = eligible.filter(entry => results[entry.id] !== "Gespeichert" && results[entry.id] !== "Bild bereits vorhanden");
   const completed = Object.values(results);
   const imported = completed.filter(result => result === "Gespeichert").length;
-  const skipped = completed.filter(result => result === "Bild bereits vorhanden" || result === "Rezept nicht mehr öffentlich oder geändert").length + entries.length - eligible.length;
+  const skipped = completed.filter(result => result === "Bild bereits vorhanden" || result === "Rezept nicht mehr verfügbar oder geändert").length + entries.length - eligible.length;
   const failed = completed.filter(result => result === "Fehlgeschlagen").length;
 
   async function choose(file?: File) {
@@ -46,6 +50,7 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
     try {
       for (const { id, title, jpeg } of pending) {
         const query = new URLSearchParams({ title });
+        if (ownPrivate) query.set("scope", scope);
         const response = await fetch(`/api/recipes/${id}/photo?${query}`, {
           method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg,
           signal: AbortSignal.timeout(25_000),
@@ -56,7 +61,7 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
         }
         const result: Result = response?.status === 201 ? "Gespeichert"
           : response?.status === 409 ? "Bild bereits vorhanden"
-          : response?.status === 404 ? "Rezept nicht mehr öffentlich oder geändert" : "Fehlgeschlagen";
+          : response?.status === 404 ? "Rezept nicht mehr verfügbar oder geändert" : "Fehlgeschlagen";
         setResults(previous => ({ ...previous, [id]: result }));
       }
     } finally {
@@ -66,11 +71,13 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
   }
 
   return <details className="card admin-management-card">
-    <summary><strong>Rezeptfotos gesammelt importieren</strong></summary>
+    <summary><strong>{ownPrivate ? "Fotos für eigene private Rezepte importieren" : "Rezeptfotos gesammelt importieren"}</strong></summary>
     <div className="form">
-      <p className="muted">Nur fehlende Bilder öffentlicher Rezepte werden ergänzt. Vorhandene Bilder und private Rezepte bleiben unverändert.</p>
-      <label htmlFor="recipe-photo-import">Daheim-Importdatei (.json)</label>
-      <input id="recipe-photo-import" type="file" accept=".json,application/json" disabled={busy || disabled}
+      <p className="muted">{ownPrivate
+        ? "Nur fehlende Bilder deiner eigenen privaten Rezepte werden ergänzt. Die Rezepte bleiben privat."
+        : "Nur fehlende Bilder öffentlicher Rezepte werden ergänzt. Vorhandene Bilder und private Rezepte bleiben unverändert."}</p>
+      <label htmlFor={inputId}>{ownPrivate ? "Datei für private Rezepte (.json)" : "Daheim-Importdatei (.json)"}</label>
+      <input id={inputId} type="file" accept=".json,application/json" disabled={busy || disabled}
         onChange={event => { void choose(event.target.files?.[0]); }} />
       {error && <p role="alert">{error}</p>}
       {entries.length > 0 && <>
@@ -78,7 +85,7 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
         <details>
           <summary>Zuordnung ansehen ({entries.length} Bilder)</summary>
           <ul className="list">{entries.map(({ id, title }) => <li key={id}>
-            <span>{title}</span><span>{results[id] ?? (eligibleIds.has(id) ? "Bereit" : "Kein passendes öffentliches Rezept")}</span>
+            <span>{title}</span><span>{results[id] ?? (eligibleIds.has(id) ? "Bereit" : (ownPrivate ? "Kein passendes eigenes privates Rezept" : "Kein passendes öffentliches Rezept"))}</span>
           </li>)}</ul>
         </details>
         <div className="row"><button className="btn" type="button" disabled={busy || disabled || !pending.length} onClick={importPhotos}>

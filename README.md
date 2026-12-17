@@ -81,4 +81,6 @@ UTF-8-JSON-Datei mit Version 1 einlesen:
 Die Vorschau gleicht Rezept-ID und Titel ab. Nach Bestätigung werden nur fehlende Fotos
 passender öffentlicher Rezepte einzeln gespeichert. Bestehende Bilder werden nicht
 überschrieben. Ein erneuter Import derselben Datei ist möglich. Limits: 100 Fotos,
-8 MiB pro Datei und 450 KB pro JPEG. Die vorhandene Rezeptfoto-Migration genügt.
+8 MiB pro Datei und 450 KB pro JPEG. Die vorhandene Rezeptfoto-Migration genügt. Für eigene private Rezepte gibt es im
+Adminbereich eine separate Auswahl. Diese prüft zusätzlich die Eigentümerschaft;
+private Rezepte anderer Konten sind auch für Admins ausgeschlossen.

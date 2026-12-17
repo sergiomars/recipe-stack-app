@@ -432,3 +432,48 @@ test("Sammelimport ergänzt nur fehlende Fotos öffentlicher Rezepte", async ({ 
   await expect(recipeImage(existing.title)).toHaveAttribute("src", original!);
   await expect.poll(() => recipeImage(added.title).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
 });
+
+test("Privater Sammelimport speichert nur für eigene private Rezepte", async ({ page, request, playwright, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/recipes/new");
+  const own = "Mein privates Rezept";
+  await page.getByPlaceholder("z.B. Spaghetti Carbonara").fill(own);
+  await page.getByRole("button", { name: "Rezept speichern" }).tap();
+  await expect(page.getByRole("heading", { name: own, exact: true })).toBeVisible();
+  const ownId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const other = await (await request.post("http://127.0.0.1:3121/__test/other-private-recipe")).json();
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 40; canvas.height = 30;
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  const post = (id: string, title: string) => page.request.post(
+    `/api/recipes/${id}/photo?${new URLSearchParams({ title, scope: "own-private" })}`,
+    { headers: { "Content-Type": "image/jpeg" }, data: Buffer.from(jpeg, "base64") });
+  expect((await post(ownId, own)).status()).toBe(403);
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  expect((await post(other.id, other.title)).status()).toBe(404);
+  expect((await post(cases[0].recipeId, cases[0].title)).status()).toBe(404);
+
+  await page.goto("/admin/recipes");
+  await page.getByText("Fotos für eigene private Rezepte importieren", { exact: true }).tap();
+  await page.getByLabel("Datei für private Rezepte (.json)", { exact: true }).setInputFiles({
+    name: "privat.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, photos: [
+      { id: ownId, title: own, jpeg }, { id: other.id, title: other.title, jpeg },
+    ] })),
+  });
+  await page.getByRole("button", { name: "1 Bild importieren", exact: true }).tap();
+  await expect(page.getByRole("status").filter({ hasText: "1 gespeichert · 1 übersprungen · 0 fehlgeschlagen" })).toBeVisible();
+  expect((await post(ownId, own)).status()).toBe(409);
+
+  await page.goto(`/recipes/${ownId}`);
+  const photo = page.getByRole("img", { name: `Rezeptfoto: ${own}`, exact: true });
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
+  const guest = await playwright.request.newContext({ baseURL });
+  try {
+    expect((await guest.get((await photo.getAttribute("src"))!)).status()).toBe(404);
+  } finally {
+    await guest.dispose();
+  }
+});

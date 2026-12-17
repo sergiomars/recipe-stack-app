@@ -66,13 +66,21 @@ export async function POST(request: Request, { params }: Params) {
   const { context, response } = await requireAdminApi();
   if (!context) return response;
   const { id } = await params;
-  const title = new URL(request.url).searchParams.get("title");
+  const query = new URL(request.url).searchParams;
+  const title = query.get("title");
+  const scope = query.get("scope") ?? "public";
+  if (scope !== "public" && scope !== "own-private") return new Response(null, { status: 400 });
   if (!isRecipePhotoId(id) || !title?.trim() || title.length > PHOTO_IMPORT_MAX_TITLE) {
     return new Response(null, { status: 400 });
   }
   const supabase = await createSupabaseServerClient();
-  const { data: recipe, error: lookupError } = await supabase.from("recipes")
-    .select("id").eq("id", id).eq("title", title).eq("is_published", true).maybeSingle();
+  let match = supabase.from("recipes").select("id")
+    .eq("id", id).eq("title", title).eq("is_published", scope === "public");
+  if (scope === "own-private") {
+    if (!context.user) return new Response(null, { status: 401 });
+    match = match.eq("created_by", context.user.id);
+  }
+  const { data: recipe, error: lookupError } = await match.maybeSingle();
   if (lookupError) return new Response(null, { status: 500 });
   if (!recipe) return new Response(null, { status: 404 });
 

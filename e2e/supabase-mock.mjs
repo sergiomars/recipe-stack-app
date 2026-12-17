@@ -83,6 +83,15 @@ createServer(async (req, res) => {
       adminMode = (await body(req)).enabled === true;
       return noContent();
     }
+    if (method === "POST" && pathname === "/__test/other-private-recipe") {
+      const recipe = {
+        id: "00000000-0000-4000-8000-000000000210",
+        created_by: "00000000-0000-4000-8000-000000000112",
+        is_published: false, title: "Fremdes privates Rezept",
+      };
+      ownRecipes.set(recipe.id, recipe);
+      return json(recipe);
+    }
     if (method === "POST" && pathname === "/__test/hold-lists") {
       releaseLists();
       let release;
@@ -163,9 +172,14 @@ createServer(async (req, res) => {
       })), ...[...ownRecipes.values()].filter(recipe => service || recipe.is_published || recipe.created_by === viewer)
         .map(recipe => ({ ingredients: [], steps: [], categories: [], ...recipe }))]);
       const own = ownRecipes.get(id);
-      if (searchParams.get("is_published") === "eq.true") {
-        const candidate = own ?? (recipes[id] && { ...recipes[id], is_published: true });
-        return json(candidate?.is_published && searchParams.get("title") === "eq." + candidate.title ? [{ id }] : []);
+      if (searchParams.has("is_published")) {
+        const candidate = own ?? (recipes[id] && { ...recipes[id], is_published: true, created_by: null });
+        const ownerFilter = searchParams.get("created_by");
+        return json(candidate &&
+          (service || candidate.is_published || candidate.created_by === viewer) &&
+          searchParams.get("is_published") === "eq." + candidate.is_published &&
+          searchParams.get("title") === "eq." + candidate.title &&
+          (!ownerFilter || ownerFilter === "eq." + candidate.created_by) ? [{ id }] : []);
       }
       if (own) return req.headers.authorization === "Bearer local-playwright-service-key" || viewer === own.created_by || own.is_published
         ? json(req.headers.accept === "application/vnd.pgrst.object+json" ? own : [own]) : json([], 200);

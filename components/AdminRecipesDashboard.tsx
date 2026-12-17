@@ -24,7 +24,7 @@ async function getError(response: Response) {
   return body.error ?? body.message ?? "Unbekannter Fehler.";
 }
 
-export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: string }) {
+export default function AdminRecipesDashboard({ adminEmail, adminUserId }: { adminEmail: string; adminUserId: string }) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState<Recipe | null>(null);
@@ -126,7 +126,12 @@ export default function AdminRecipesDashboard({ adminEmail }: { adminEmail: stri
         <div className="row"><button className="btn" disabled={busy || processingPhoto}>{busy ? "Speichere…" : "Änderungen speichern"}</button><button type="button" className="btn secondary" disabled={busy || processingPhoto} onClick={() => setEditing(null)}>Abbrechen</button></div>
       </form>
     </section>}
-    <AdminRecipePhotoImport recipes={recipes} disabled={!!editing || !recipes.length} />
+    <AdminRecipePhotoImport recipes={recipes.filter(recipe => recipe.is_published)} disabled={!!editing || !recipes.length} />
+    <AdminRecipePhotoImport
+      scope="own-private"
+      recipes={recipes.filter(recipe => !recipe.is_published && recipe.created_by === adminUserId)}
+      disabled={!!editing || !recipes.length}
+    />
     <section className="card admin-management-card">
       <div className="admin-section-title"><div><span className="eyebrow">REZEPTBIBLIOTHEK</span><h2>Alle Rezepte</h2><p className="muted">Wähle ein Rezept, um es zu bearbeiten oder zu löschen.</p></div><span className="admin-count">{recipes.length}</span></div>
       {recipes.length ? <ul className="list admin-recipe-list">{recipes.map(recipe => {
