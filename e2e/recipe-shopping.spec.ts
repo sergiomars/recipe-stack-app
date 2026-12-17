@@ -378,3 +378,57 @@ test("Menü- und Rezeptkarten nutzen die volle Kartenhöhe für Fotos und Platzh
   await expect(page.locator(".recipe-card img")).toHaveCount(0);
   await expect(page.locator(".recipe-card-photo-placeholder")).toHaveCount(2);
 });
+
+test("Sammelimport ergänzt nur fehlende Fotos öffentlicher Rezepte", async ({ page, request }) => {
+  const existing = cases[0];
+  const added = cases[1];
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/recipes/new");
+  await page.getByPlaceholder("z.B. Spaghetti Carbonara").fill("Privates Rezept");
+  await page.getByRole("button", { name: "Rezept speichern" }).tap();
+  await expect(page.getByRole("heading", { name: "Privates Rezept", exact: true })).toBeVisible();
+  const privateId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 40; canvas.height = 30;
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  const endpoint = (id: string, title: string) => `/api/recipes/${id}/photo?${new URLSearchParams({ title })}`;
+  const payload = { headers: { "Content-Type": "image/jpeg" }, data: Buffer.from(jpeg, "base64") };
+  expect((await page.request.post(endpoint(added.recipeId, added.title), payload)).status()).toBe(403);
+
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  await expect(await page.request.put(endpoint(existing.recipeId, existing.title), payload)).toBeOK();
+  expect((await page.request.post(endpoint(privateId, "Privates Rezept"), payload)).status()).toBe(404);
+  expect((await page.request.post(endpoint(added.recipeId, "Falscher Titel"), payload)).status()).toBe(404);
+
+  await page.goto("/recipes");
+  const original = await page.getByRole("heading", { name: existing.title, exact: true })
+    .locator("xpath=ancestor::article").locator("img").getAttribute("src");
+  await page.goto("/admin/recipes");
+  await page.getByText("Rezeptfotos gesammelt importieren", { exact: true }).tap();
+  const photos = [
+    { id: existing.recipeId, title: existing.title, jpeg },
+    { id: added.recipeId, title: added.title, jpeg },
+    { id: privateId, title: "Privates Rezept", jpeg },
+  ];
+  const input = page.getByLabel("Daheim-Importdatei (.json)", { exact: true });
+  const selectManifest = () => input.setInputFiles({
+    name: "rezeptfotos.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, photos })),
+  });
+  await selectManifest();
+  await page.getByRole("button", { name: "2 Bilder importieren", exact: true }).tap();
+  await expect(page.getByRole("status").filter({ hasText: "1 gespeichert · 2 übersprungen · 0 fehlgeschlagen" })).toBeVisible();
+
+  await input.setInputFiles([]);
+  await selectManifest();
+  await page.getByRole("button", { name: "2 Bilder importieren", exact: true }).tap();
+  await expect(page.getByRole("status").filter({ hasText: "0 gespeichert · 3 übersprungen · 0 fehlgeschlagen" })).toBeVisible();
+  expect((await page.request.get(endpoint(privateId, "Privates Rezept"))).status()).toBe(404);
+
+  await page.goto("/recipes");
+  const recipeImage = (title: string) => page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::article").locator("img");
+  await expect(recipeImage(existing.title)).toHaveAttribute("src", original!);
+  await expect.poll(() => recipeImage(added.title).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(40);
+});

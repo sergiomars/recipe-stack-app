@@ -68,3 +68,17 @@ Führe nach `supabase/recipe-categories.sql` die Datei `supabase/import-recipes.
 Das mitgelieferte Schema ist bewusst ein schneller Prototyp und erlaubt öffentlichen
 Zugriff. Für eine private App sollten `user_id`-Spalten und echte RLS-Policies
 ergänzt werden.
+
+### Rezeptfotos gesammelt importieren
+
+Im Adminbereich unter **Rezepte verwalten → Rezeptfotos gesammelt importieren** lässt sich eine
+UTF-8-JSON-Datei mit Version 1 einlesen:
+
+```json
+{"version":1,"photos":[{"id":"55739b5b-14d1-4160-ac42-960dd128ed38","title":"Älplermagronen","jpeg":"<JPEG in Base64>"}]}
+```
+
+Die Vorschau gleicht Rezept-ID und Titel ab. Nach Bestätigung werden nur fehlende Fotos
+passender öffentlicher Rezepte einzeln gespeichert. Bestehende Bilder werden nicht
+überschrieben. Ein erneuter Import derselben Datei ist möglich. Limits: 100 Fotos,
+8 MiB pro Datei und 450 KB pro JPEG. Die vorhandene Rezeptfoto-Migration genügt.
