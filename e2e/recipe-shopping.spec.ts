@@ -40,7 +40,10 @@ for (const { recipeId, title, name, initial, increased, afterTwoDecreases } of c
     await page.goto("/recipes/" + recipeId);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(page.getByText(initial, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Zutaten einkaufen" }).tap();
+    const shop = page.getByRole("button", { name: "Zutaten einkaufen", exact: true });
+    await expect(shop).toHaveCSS("background-image", /linear-gradient/);
+    await expect(page.getByRole("button", { name: "+ Einplanen", exact: true })).toHaveCSS("background-image", "none");
+    await shop.tap();
     await expect(page.getByText("Zutaten zur Einkaufsliste hinzugefügt.", { exact: true })).toBeVisible();
 
     await page.getByRole("link", { name: "Einkauf", exact: true }).tap();
@@ -59,6 +62,26 @@ for (const { recipeId, title, name, initial, increased, afterTwoDecreases } of c
     await expect(page.getByRole("checkbox", { name: afterTwoDecreases, exact: true })).toBeVisible();
   });
 }
+
+test("In Menüs ist Zutaten einkaufen die hervorgehobene Aktion", async ({ page, baseURL }) => {
+  await page.route(/\/rest\/v1\/recipe_stack\?/, route => route.fulfill({
+    headers: { "access-control-allow-origin": baseURL! },
+    json: [{
+      id: 1, position: 1, servings: 8,
+      recipe: { id: "00000000-0000-4000-8000-000000000102", title: "Zitronenkuchen", categories: [] },
+    }],
+  }));
+  await page.goto("/stack");
+  const card = page.locator(".menu-recipe-card").filter({ hasText: "Zitronenkuchen" });
+  const shop = card.getByRole("button", { name: "Zutaten einkaufen", exact: true });
+  await expect(shop).toHaveCSS("background-image", /linear-gradient/);
+  await expect(card.getByRole("button", { name: "Aus Menüs entfernen", exact: true })).toHaveCSS("background-image", "none");
+
+  await shop.tap();
+  await expect(page.getByText("Zutaten zur Einkaufsliste hinzugefügt.", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Einkauf", exact: true }).tap();
+  await expect(page.getByRole("checkbox", { name: "700 g Zucker", exact: true })).toBeVisible();
+});
 
 test("zeigt Einkaufseinträge und Mengenbedienung, bevor Kategorien und Favoriten geladen sind", async ({ page, baseURL }) => {
   let release = () => {};
