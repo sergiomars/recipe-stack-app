@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
 import { RECIPE_BASE_SERVINGS } from "@/lib/recipe-portions";
 
-export default function AddToStack({ recipeId }: { recipeId: string }) {
+export default function AddToStack({ recipeId, secondary = false }: { recipeId: string; secondary?: boolean }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [servings, setServings] = useState(String(RECIPE_BASE_SERVINGS));
@@ -37,7 +37,7 @@ export default function AddToStack({ recipeId }: { recipeId: string }) {
   }
 
   return <>
-    <button ref={triggerRef} className="btn" onClick={() => setOpen(true)}>+ Einplanen</button>
+    <button ref={triggerRef} className={secondary ? "btn secondary" : "btn"} onClick={() => setOpen(true)}>+ Einplanen</button>
     {open && <FormDialog eyebrow="DEIN MENÜ" title="Rezept einplanen" busy={busy} returnFocusRef={triggerRef} onClose={() => setOpen(false)}>
         <p className="muted">Das Rezept ist auf 4 Personen ausgelegt. Für dein Menü kannst du die Menge anpassen.</p>
         <form className="calendar-dialog-form" onSubmit={add}>

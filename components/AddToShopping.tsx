@@ -19,5 +19,5 @@ export default function AddToShopping({recipeId, servings=RECIPE_BASE_SERVINGS}:
       showToast(error instanceof Error ? error.message : "Zutaten konnten nicht hinzugefügt werden.","error");
     }
   }
-  return <button className="btn secondary" onClick={add}>Zutaten einkaufen</button>;
+  return <button className="btn" onClick={add}>Zutaten einkaufen</button>;
 }
