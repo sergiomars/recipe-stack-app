@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase";
+import useMobileTabSwipe from "@/components/useMobileTabSwipe";
 
 type Account = { email: string | null; firstName: string; lastName: string };
 
@@ -25,6 +26,7 @@ const primaryLinks = [
   { href: "/lists", label: "Listen", icon: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" },
   { href: "/calendar", label: "Kalender", icon: "M7 3v4m10-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm4 9h.01m3 0h.01m3 0h.01m-6 3h.01m3 0h.01" },
 ] as const;
+const guestLinks = primaryLinks.slice(0, 2);
 
 export default function AuthNav({ pathname }: { pathname: string }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -80,7 +82,8 @@ export default function AuthNav({ pathname }: { pathname: string }) {
     router.refresh();
   }
 
-  const links = account ? primaryLinks : primaryLinks.slice(0, 2);
+  const links = account ? primaryLinks : guestLinks;
+  useMobileTabSwipe(pathname, links);
   const sectionPath = pathname === "/favorite-ingredients" ? "/shopping" : pathname;
   const initials = account && (`${account.firstName[0] ?? ""}${account.lastName[0] ?? ""}`.toLocaleUpperCase("de-CH")
     || (account.email?.slice(0, 2) ?? "?").toLocaleUpperCase("de-CH"));

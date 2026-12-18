@@ -458,3 +458,92 @@ test("Rezeptliste lädt weit entfernte Fotos erst beim Scrollen", async ({ page,
   await expect.poll(() => target.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
   expect(thumbnailRequests).toBe(1);
 });
+
+async function swipe(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    for (let i = 1; i <= 6; i++) {
+      const x = from.x + (to.x - from.x) * i / 6;
+      const y = from.y + (to.y - from.y) * i / 6;
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+async function centerY(target: ReturnType<Page["locator"]>) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("Swipe target is not visible");
+  return box.y + box.height / 2;
+}
+
+test("Haupttabs lassen sich mobil in beide Richtungen wischen und weiterhin antippen", async ({ page }) => {
+  await page.goto("/shopping");
+  const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(navigation.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const shopping = page.getByRole("heading", { name: "Einkaufsliste" });
+  let y = await centerY(shopping);
+  await swipe(page, { x: 310, y }, { x: 75, y });
+  await expect(page).toHaveURL(/\/lists$/);
+  const lists = page.getByRole("heading", { name: "Listen", exact: true });
+  await expect(lists).toBeVisible();
+  y = await centerY(lists);
+  await swipe(page, { x: 75, y }, { x: 310, y });
+  await expect(page).toHaveURL(/\/shopping$/);
+  await navigation.getByRole("link", { name: "Menüs", exact: true }).tap();
+  await expect(page).toHaveURL(/\/stack$/);
+});
+
+test("Rand, vertikale Bewegungen, Eingaben und Rezeptdetails wechseln keinen Tab", async ({ page }) => {
+  await page.goto("/shopping");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
+  await swipe(page, { x: 370, y }, { x: 125, y });
+  await swipe(page, { x: 310, y }, { x: 240, y: y + 230 });
+  const input = page.getByRole("combobox");
+  const box = await input.boundingBox();
+  if (!box) throw new Error("Shopping input is not visible");
+  await swipe(page, { x: box.x + box.width - 8, y: box.y + box.height / 2 }, { x: 50, y: box.y + box.height / 2 });
+  await expect(page).toHaveURL(/\/shopping$/);
+
+  await page.goto("/recipes/" + cases[0].recipeId);
+  const title = page.getByRole("heading", { name: "Omeletten", exact: true });
+  await expect(title).toBeVisible();
+  const titleY = await centerY(title);
+  await swipe(page, { x: 310, y: titleY }, { x: 75, y: titleY });
+  await expect(page).toHaveURL(new RegExp("/recipes/" + cases[0].recipeId + "$"));
+});
+
+test("Horizontales Scrollen im Wochenkalender wechselt keinen Tab", async ({ page }) => {
+  await page.goto("/calendar");
+  await expect(page.getByRole("link", { name: "Kalender", exact: true })).toHaveAttribute("aria-current", "page");
+  const week = page.getByRole("region", { name: "Wochenkalender" });
+  const box = await week.boundingBox();
+  if (!box) throw new Error("Calendar grid is not visible");
+  const y = box.y + 30;
+  await swipe(page, { x: 310, y }, { x: 75, y });
+  await expect.poll(() => week.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  // Rightward swipe would otherwise navigate to Listen.
+  await swipe(page, { x: 75, y }, { x: 310, y });
+  await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("Gäste können nur zwischen den sichtbaren Haupttabs wischen", async ({ page, context }) => {
+  await context.clearCookies();
+  await page.goto("/recipes");
+  const recipes = page.getByRole("link", { name: "Rezepte", exact: true });
+  await expect(recipes).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Menüs", exact: true })).toHaveCount(0);
+  const y = await centerY(page.getByRole("heading", { name: "Alle Rezepte" }));
+  await swipe(page, { x: 310, y }, { x: 75, y });
+  await expect(page).toHaveURL(/\/recipes$/);
+  await swipe(page, { x: 75, y }, { x: 310, y });
+  await expect(page).toHaveURL(/\/$/);
+});
