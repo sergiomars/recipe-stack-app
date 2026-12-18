@@ -30,8 +30,18 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const previews = useRef(new Map<string, HTMLElement>());
   const account = useRef<string | null>(null);
   const pendingRoute = useRef<string | null>(null);
+  const motionPreference = useRef<MediaQueryList | null>(null);
+  const queuedMove = useRef<{ target: SwipeTab; distance: number } | null>(null);
+  const moveFrame = useRef<number | null>(null);
+
+  const clearMove = useCallback(() => {
+    if (moveFrame.current !== null) window.cancelAnimationFrame(moveFrame.current);
+    moveFrame.current = null;
+    queuedMove.current = null;
+  }, []);
 
   const clearDrag = useCallback(() => {
+    clearMove();
     const active = drag.current;
     drag.current = null;
     active?.animations.forEach(animation => animation.cancel());
@@ -44,7 +54,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       pane.current.style.removeProperty("transform");
       delete pane.current.dataset.swipeTarget;
     }
-  }, []);
+  }, [clearMove]);
+
+  useLayoutEffect(() => {
+    motionPreference.current = window.matchMedia(motion);
+    return clearDrag;
+  }, [clearDrag]);
 
   const setAccount = useCallback((id: string | null) => {
     if (account.current === id) return;
@@ -55,7 +70,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   }, [clearDrag]);
 
   const remember = useCallback(() => {
-    if (!content.current || !window.matchMedia(mobileNav).matches || window.matchMedia(motion).matches) return;
+    if (!content.current || !window.matchMedia(mobileNav).matches || motionPreference.current?.matches) return;
     const snapshot = snapshotTab(content.current);
     if (!snapshot) return;
     const cache = previews.current;
@@ -64,9 +79,9 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     if (cache.size > 4) cache.delete(cache.keys().next().value!);
   }, [pathname]);
 
-  const move = useCallback((target: SwipeTab, distance: number) => {
+  const paintDrag = useCallback((target: SwipeTab, distance: number) => {
     const frame = viewport.current, page = content.current, preview = pane.current;
-    if (!frame || !page || !preview || pendingRoute.current || window.matchMedia(motion).matches) return;
+    if (!frame || !page || !preview || pendingRoute.current || motionPreference.current?.matches) return;
     let active = drag.current;
     if (!active || active.target.href !== target.href || active.phase !== "drag") {
       clearDrag();
@@ -87,6 +102,19 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     page.style.transform = translate(dx);
     preview.style.transform = translate(dx - Math.sign(dx) * active.width);
   }, [clearDrag]);
+
+  // A phone can send multiple touch events between paints. Use only the latest coordinates.
+  const move = useCallback((target: SwipeTab, distance: number) => {
+    if (pendingRoute.current || motionPreference.current?.matches) return;
+    queuedMove.current = { target, distance };
+    if (moveFrame.current !== null) return;
+    moveFrame.current = window.requestAnimationFrame(() => {
+      const next = queuedMove.current;
+      moveFrame.current = null;
+      queuedMove.current = null;
+      if (next) paintDrag(next.target, next.distance);
+    });
+  }, [paintDrag]);
 
   const settle = useCallback((commit: boolean) => {
     const page = content.current, preview = pane.current, active = drag.current;
@@ -112,15 +140,19 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   const open = useCallback((target: SwipeTab, dx: number) => {
     if (pendingRoute.current) return;
+    clearMove();
+    paintDrag(target, dx);
     remember();
-    move(target, dx);
     pendingRoute.current = target.href;
     if (drag.current) settle(true);
     else pendingRoute.current = null;
     router.push(target.href);
-  }, [move, remember, router, settle]);
+  }, [clearMove, paintDrag, remember, router, settle]);
 
-  const cancel = useCallback(() => settle(false), [settle]);
+  const cancel = useCallback(() => {
+    clearMove();
+    settle(false);
+  }, [clearMove, settle]);
   const swipe = useMemo<SwipeControls>(
     () => ({ drag: move, cancel, open, remember, setAccount }),
     [move, cancel, open, remember, setAccount],
@@ -134,7 +166,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     pendingRoute.current = null;
     if (pathname === "/login") previews.current.clear();
     clearDrag();
-    if (!page || !frame || Math.abs(offset) < 1 || window.matchMedia(motion).matches || !page.animate) return;
+    if (!page || !frame || Math.abs(offset) < 1 || motionPreference.current?.matches || !page.animate) return;
     frame.classList.add(styles.dragging);
     const animation = page.animate([{ transform: translate(offset) }, { transform: translate(0) }], {
       ...slide, fill: "none",
