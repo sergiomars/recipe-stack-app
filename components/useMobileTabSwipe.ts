@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 
 const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
 const edgeInset = 32;
@@ -12,6 +11,8 @@ const excluded = [
   "[contenteditable]:not([contenteditable='false'])",
   "[role='button']", "[role='slider']", "[role='textbox']", "[data-no-tab-swipe]",
 ].join(", ");
+
+export type SwipeNavigation = (href: string, direction: "next" | "previous") => void;
 
 type Gesture = { id: number; x: number; y: number; started: number };
 
@@ -37,9 +38,8 @@ function interactionOpen() {
 export default function useMobileTabSwipe(
   pathname: string,
   links: readonly { href: string }[],
+  onSwipe: SwipeNavigation,
 ) {
-  const router = useRouter();
-
   useEffect(() => {
     const tab = links.findIndex(({ href }) => href === pathname);
     if (tab < 0) return;
@@ -74,7 +74,7 @@ export default function useMobileTabSwipe(
       const dy = finger.clientY - active.y;
       if (Math.abs(dx) < minDistance || Math.abs(dx) < Math.abs(dy) * axisRatio) return;
       const next = links[tab + (dx < 0 ? 1 : -1)];
-      if (next) router.push(next.href);
+      if (next) onSwipe(next.href, dx < 0 ? "next" : "previous");
     }
 
     function cancel() {
@@ -92,5 +92,5 @@ export default function useMobileTabSwipe(
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", cancel);
     };
-  }, [links, pathname, router]);
+  }, [links, onSwipe, pathname]);
 }

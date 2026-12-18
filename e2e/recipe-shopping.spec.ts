@@ -484,7 +484,23 @@ async function centerY(target: ReturnType<Page["locator"]>) {
   return box.y + box.height / 2;
 }
 
-test("Haupttabs lassen sich mobil in beide Richtungen wischen und weiterhin antippen", async ({ page }) => {
+async function recordSwipeAnimations(page: Page) {
+  await page.addInitScript(() => {
+    const nativeAnimate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = nativeAnimate.call(this, keyframes, options);
+      if (this.classList.contains("site-swipe-content")) {
+        const offset = (animation.effect as KeyframeEffect).getKeyframes()[0].transform;
+        const root = document.documentElement;
+        root.dataset.swipeAnimations = (root.dataset.swipeAnimations ?? "") + offset + ";";
+      }
+      return animation;
+    };
+  });
+}
+
+test("Haupttabs animieren in Wischrichtung und bleiben antippbar", async ({ page }) => {
+  await recordSwipeAnimations(page);
   await page.goto("/shopping");
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(navigation.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
@@ -492,13 +508,30 @@ test("Haupttabs lassen sich mobil in beide Richtungen wischen und weiterhin anti
   let y = await centerY(shopping);
   await swipe(page, { x: 310, y }, { x: 75, y });
   await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", "translateX(48px);");
   const lists = page.getByRole("heading", { name: "Listen", exact: true });
   await expect(lists).toBeVisible();
   y = await centerY(lists);
   await swipe(page, { x: 75, y }, { x: 310, y });
   await expect(page).toHaveURL(/\/shopping$/);
+  const bothDirections = "translateX(48px);translateX(-48px);";
+  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", bothDirections);
+  await expect(page.locator(".site-content")).toHaveCSS("overflow-x", "visible");
   await navigation.getByRole("link", { name: "Menüs", exact: true }).tap();
   await expect(page).toHaveURL(/\/stack$/);
+  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", bothDirections);
+});
+
+test("Bewegung reduzieren lässt den Tabwechsel aktiv, aber ohne Animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await recordSwipeAnimations(page);
+  await page.goto("/shopping");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
+  await swipe(page, { x: 310, y }, { x: 75, y });
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.getByRole("heading", { name: "Listen", exact: true })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-swipe-animations");
 });
 
 test("Rand, vertikale Bewegungen, Eingaben und Rezeptdetails wechseln keinen Tab", async ({ page }) => {

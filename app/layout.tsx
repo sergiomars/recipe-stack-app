@@ -1,5 +1,5 @@
 import "./globals.css";
-import SiteNav from "@/components/SiteNav";
+import SiteShell from "@/components/SiteShell";
 import ToastProvider from "@/components/ToastProvider";
 import ConfirmDialogProvider from "@/components/ConfirmDialogProvider";
 import type { Metadata } from "next";
@@ -15,8 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ConfirmDialogProvider>
           <ToastProvider>
-            <SiteNav />
-            <div className="site-content">{children}</div>
+            <SiteShell>{children}</SiteShell>
           </ToastProvider>
         </ConfirmDialogProvider>
       </body>

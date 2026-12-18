@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase";
-import useMobileTabSwipe from "@/components/useMobileTabSwipe";
+import useMobileTabSwipe, { type SwipeNavigation } from "@/components/useMobileTabSwipe";
 
 type Account = { email: string | null; firstName: string; lastName: string };
 
@@ -28,7 +28,7 @@ const primaryLinks = [
 ] as const;
 const guestLinks = primaryLinks.slice(0, 2);
 
-export default function AuthNav({ pathname }: { pathname: string }) {
+export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwipe: SwipeNavigation }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [loaded, setLoaded] = useState(false);
   const supabase = createClient();
@@ -83,7 +83,7 @@ export default function AuthNav({ pathname }: { pathname: string }) {
   }
 
   const links = account ? primaryLinks : guestLinks;
-  useMobileTabSwipe(pathname, links);
+  useMobileTabSwipe(pathname, links, onSwipe);
   const sectionPath = pathname === "/favorite-ingredients" ? "/shopping" : pathname;
   const initials = account && (`${account.firstName[0] ?? ""}${account.lastName[0] ?? ""}`.toLocaleUpperCase("de-CH")
     || (account.email?.slice(0, 2) ?? "?").toLocaleUpperCase("de-CH"));
