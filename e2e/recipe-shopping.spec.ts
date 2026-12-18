@@ -608,3 +608,43 @@ test("Gäste können nur zwischen den sichtbaren Haupttabs wischen", async ({ pa
   await swipe(page, { x: 75, y }, { x: 310, y });
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("Der erste Wisch zeigt das Laden eines noch nicht geöffneten Tabs", async ({ page }) => {
+  let resume: () => void = () => {};
+  const held = new Promise<void>(resolve => { resume = resolve; });
+  let requests = 0;
+  await page.route(url => url.pathname === "/" && url.searchParams.has("_rsc"), async route => {
+    const headers = route.request().headers();
+    if (headers["next-router-prefetch"] || headers["next-router-segment-prefetch"]) {
+      return route.abort();
+    }
+    requests++;
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/recipes");
+  const recipes = page.getByRole("link", { name: "Rezepte", exact: true });
+  await expect(recipes).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toBeVisible();
+  const y = await centerY(page.getByRole("heading", { name: "Alle Rezepte", exact: true }));
+  expect(requests).toBe(0);
+  try {
+    await swipe(page, { x: 165, y }, { x: 220, y });
+    await expect.poll(() => requests).toBe(1);
+    await expect(page).toHaveURL(/\/recipes$/);
+    const status = page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("status");
+    await expect(status).toHaveText("Start wird geladen …");
+    await expect(status).toBeVisible();
+    // A second swipe should not queue another navigation while this one is waiting.
+    await swipe(page, { x: 165, y }, { x: 220, y });
+    expect(requests).toBe(1);
+  } finally {
+    resume();
+  }
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Zur Einkaufsliste", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("status")).toBeEmpty();
+  await expect(page.getByRole("link", { name: "Start", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(requests).toBe(1);
+});

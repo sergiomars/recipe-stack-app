@@ -83,7 +83,7 @@ export default function AuthNav({ pathname }: { pathname: string }) {
   }
 
   const links = account ? primaryLinks : guestLinks;
-  useMobileTabSwipe(pathname, links);
+  const swipeDestination = useMobileTabSwipe(pathname, links);
   const sectionPath = pathname === "/favorite-ingredients" ? "/shopping" : pathname;
   const initials = account && (`${account.firstName[0] ?? ""}${account.lastName[0] ?? ""}`.toLocaleUpperCase("de-CH")
     || (account.email?.slice(0, 2) ?? "?").toLocaleUpperCase("de-CH"));
@@ -99,6 +99,7 @@ export default function AuthNav({ pathname }: { pathname: string }) {
         </Link>;
       })}
     </div>
+    <div className="nav-swipe-status" role="status">{swipeDestination && `${swipeDestination} wird geladen …`}</div>
     {loaded && (account ? <details ref={menuRef} className="account-menu">
       <summary ref={avatarRef} className="account-avatar" aria-label={`Konto${fullName ? ` von ${fullName}` : ""}`} title={fullName || account.email || "Konto"}>{initials}</summary>
       <div className="account-popover">
