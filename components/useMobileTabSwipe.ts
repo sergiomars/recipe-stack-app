@@ -7,7 +7,7 @@ const edgeInset = 32;
 const minDistance = 72;
 const axisRatio = 1.5;
 const excluded = [
-  "a", "button", "input", "textarea", "select", "label", "summary",
+  "a.btn", "button", "input", "textarea", "select", "label", "summary",
   "[contenteditable]:not([contenteditable='false'])",
   "[role='button']", "[role='slider']", "[role='textbox']", "[data-no-tab-swipe]",
 ].join(", ");
@@ -21,7 +21,7 @@ export type SwipeControls = {
   setAccount: (id: string | null) => void;
 };
 
-type Gesture = { id: number; x: number; y: number; dragging: boolean };
+type Gesture = { id: number; x: number; y: number; dragging: boolean; startedAt: number };
 
 function canStart(target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest(excluded)) return false;
@@ -71,7 +71,7 @@ export default function useMobileTabSwipe(
       if (!mobile.matches || event.touches.length !== 1 || interactionOpen() || !canStart(event.target)) return;
       const finger = event.touches[0];
       if (finger.clientX < edgeInset || finger.clientX > document.documentElement.clientWidth - edgeInset) return;
-      gesture = { id: finger.identifier, x: finger.clientX, y: finger.clientY, dragging: false };
+      gesture = { id: finger.identifier, x: finger.clientX, y: finger.clientY, dragging: false, startedAt: event.timeStamp };
       surface = (event.target as Element).closest(".site-content");
       surface?.addEventListener("touchmove", move as EventListener, { passive: false });
     }
@@ -103,7 +103,11 @@ export default function useMobileTabSwipe(
       const dx = finger.clientX - active.x;
       const dy = finger.clientY - active.y;
       const next = targetFor(dx);
-      if (!next || !active.dragging || Math.abs(dx) < minDistance || Math.abs(dx) < Math.abs(dy) * axisRatio) return cancel();
+      const clearSwipe = next && Math.abs(dx) >= minDistance && Math.abs(dx) >= Math.abs(dy) * axisRatio
+        && (active.dragging || event.timeStamp - active.startedAt <= 500);
+      // An ordinary link must still tap normally, but not activate after a claimed drag.
+      if (event.cancelable && (active.dragging || clearSwipe)) event.preventDefault();
+      if (!next || !clearSwipe) return cancel();
       gesture = null;
       surface?.removeEventListener("touchmove", move as EventListener);
       surface = null;
@@ -111,7 +115,7 @@ export default function useMobileTabSwipe(
     }
 
     document.addEventListener("touchstart", start, passive);
-    document.addEventListener("touchend", end, passive);
+    document.addEventListener("touchend", end, { passive: false });
     document.addEventListener("touchcancel", cancel, passive);
     return () => {
       document.removeEventListener("touchstart", start);
