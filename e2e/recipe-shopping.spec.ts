@@ -573,6 +573,40 @@ test("Bewegung reduzieren lässt den Wechsel aktiv, aber ohne visuelle Verschieb
   await expect(page.getByRole("heading", { name: "Listen", exact: true })).toBeVisible();
 });
 
+test("Ein Wisch darf auf einem Rezeptlink beginnen; Antippen öffnet weiterhin das Rezept", async ({ page }) => {
+  await page.goto("/recipes");
+  const recipe = page.getByRole("link", { name: "Omeletten", exact: true });
+  await expect(recipe).toBeVisible();
+  await recipe.scrollIntoViewIfNeeded();
+  const box = (await recipe.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await swipe(page, { x, y }, { x: Math.min(x + 145, 370), y });
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/recipes");
+  await recipe.tap();
+  await expect(page).toHaveURL(new RegExp("/recipes/" + cases[0].recipeId + "$"));
+});
+
+test("Ein eindeutig horizontaler Wisch öffnet den Nachbartab auch ohne Zwischenereignis", async ({ page }) => {
+  await page.goto("/shopping");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const prevented = await page.getByRole("heading", { name: "Einkaufsliste" }).evaluate(element => {
+    for (const [type, x] of [["touchstart", 290], ["touchend", 150]] as const) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const finger = { identifier: 1, clientX: x, clientY: 130 };
+      Object.defineProperties(event, {
+        touches: { value: type === "touchstart" ? [finger] : [] },
+        changedTouches: { value: [finger] },
+      });
+      element.dispatchEvent(event);
+      if (type === "touchend") return event.defaultPrevented;
+    }
+  });
+  expect(prevented).toBe(true);
+  await expect(page).toHaveURL(/\/lists$/);
+});
+
 test("Rand, vertikale Bewegungen, Eingaben und Rezeptdetails wechseln keinen Tab", async ({ page }) => {
   await page.goto("/shopping");
   await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
