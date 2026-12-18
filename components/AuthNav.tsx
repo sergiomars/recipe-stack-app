@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase";
-import useMobileTabSwipe, { type SwipeNavigation } from "@/components/useMobileTabSwipe";
+import useMobileTabSwipe, { type SwipeControls } from "@/components/useMobileTabSwipe";
 
 type Account = { email: string | null; firstName: string; lastName: string };
 
@@ -28,7 +28,7 @@ const primaryLinks = [
 ] as const;
 const guestLinks = primaryLinks.slice(0, 2);
 
-export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwipe: SwipeNavigation }) {
+export default function AuthNav({ pathname, swipe }: { pathname: string; swipe: SwipeControls }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [loaded, setLoaded] = useState(false);
   const supabase = createClient();
@@ -36,17 +36,20 @@ export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwi
   const menuRef = useRef<HTMLDetailsElement>(null);
   const avatarRef = useRef<HTMLElement>(null);
 
+  const setSwipeAccount = swipe.setAccount;
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
+      setSwipeAccount(data.user?.id ?? null);
       setAccount(accountFromUser(data.user));
       setLoaded(true);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSwipeAccount(session?.user?.id ?? null);
       setAccount(accountFromUser(session?.user ?? null));
       setLoaded(true);
     });
     return () => subscription.unsubscribe();
-  }, [supabase]);
+  }, [supabase, setSwipeAccount]);
 
   useEffect(() => {
     function dismissOutside(event: Event) {
@@ -76,6 +79,7 @@ export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwi
 
   async function logout() {
     closeMenu();
+    setSwipeAccount(null);
     await supabase.auth.signOut();
     setAccount(null);
     router.replace("/login");
@@ -83,7 +87,7 @@ export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwi
   }
 
   const links = account ? primaryLinks : guestLinks;
-  useMobileTabSwipe(pathname, links, onSwipe);
+  useMobileTabSwipe(pathname, links, swipe);
   const sectionPath = pathname === "/favorite-ingredients" ? "/shopping" : pathname;
   const initials = account && (`${account.firstName[0] ?? ""}${account.lastName[0] ?? ""}`.toLocaleUpperCase("de-CH")
     || (account.email?.slice(0, 2) ?? "?").toLocaleUpperCase("de-CH"));
@@ -93,7 +97,10 @@ export default function AuthNav({ pathname, onSwipe }: { pathname: string; onSwi
     <div className="navlinks">
       {links.map(({ href, label, icon }) => {
         const current = sectionPath === href || (href !== "/" && sectionPath.startsWith(`${href}/`));
-        return <Link key={href} href={href} aria-current={current ? "page" : undefined} className={href === "/" ? "nav-start" : undefined} onClick={closeMenu}>
+        return <Link key={href} href={href} aria-current={current ? "page" : undefined} className={href === "/" ? "nav-start" : undefined} onClick={event => {
+          closeMenu();
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && pathname !== href) swipe.remember();
+        }}>
           <svg className="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
           <span>{label}</span>
         </Link>;

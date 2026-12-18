@@ -1,0 +1,29 @@
+.dragging {
+  position: relative;
+  overflow-x: clip;
+}
+
+.preview {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--teal-50);
+  border-inline: 1px solid #afd6d0;
+  box-shadow: 0 0 16px #103f3c29;
+}
+
+.preview [data-swipe-skeleton] {
+  min-height: 5rem;
+  margin: 0.75rem 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.preview [data-swipe-photo-placeholder] {
+  display: block;
+  min-height: 2rem;
+  background: var(--teal-100);
+}
