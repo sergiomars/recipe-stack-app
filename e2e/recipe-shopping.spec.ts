@@ -486,91 +486,46 @@ async function centerY(target: ReturnType<Page["locator"]>) {
   return box.y + box.height / 2;
 }
 
-test("Beim Ziehen folgt die Seitenkante dem Finger, dann öffnet sich der nächste Tab", async ({ page }) => {
+test("Kurze Wischbewegungen aus der Mitte wechseln in beide Richtungen erst beim Loslassen", async ({ page }) => {
   await page.goto("/shopping");
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(navigation.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
-  const preview = page.locator("[data-swipe-preview]");
-  const content = page.locator(".site-swipe-content");
+  const content = page.locator(".site-content");
   const shopping = page.getByRole("heading", { name: "Einkaufsliste" });
   let y = await centerY(shopping);
-  await swipe(page, { x: 310, y }, { x: 185, y }, async () => {
+  await swipe(page, { x: 220, y }, { x: 165, y }, async () => {
     await expect(page).toHaveURL(/\/shopping$/);
-    await expect(preview).toHaveAttribute("data-swipe-target", "/lists");
-    await expect(preview).toContainText("Listen");
-    await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(3);
-    await expect(preview).toHaveAttribute("inert", "");
-    await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-125);
-    const paneX = await preview.evaluate(el => el.getBoundingClientRect().left);
-    expect(paneX).toBeCloseTo(await page.evaluate(() => document.documentElement.clientWidth) - 125);
+    await expect(content).toHaveCSS("transform", "none");
+    await expect(page.locator("[data-swipe-preview]")).toHaveCount(0);
   });
   await expect(page).toHaveURL(/\/lists$/);
-  await expect(preview).toBeHidden();
   const lists = page.getByRole("heading", { name: "Listen", exact: true });
   await expect(lists).toBeVisible();
   y = await centerY(lists);
-  await swipe(page, { x: 75, y }, { x: 200, y }, async () => {
+  await swipe(page, { x: 165, y }, { x: 220, y }, async () => {
     await expect(page).toHaveURL(/\/lists$/);
-    await expect(preview).toHaveAttribute("data-swipe-target", "/shopping");
-    await expect(preview).toContainText("Zutaten aus Rezepten oder manuell ergänzte Besorgungen.");
-    await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(0);
-    await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(125);
+    await expect(content).toHaveCSS("transform", "none");
   });
   await expect(page).toHaveURL(/\/shopping$/);
-  await expect(page.locator(".site-content")).toHaveCSS("overflow-x", "visible");
   await navigation.getByRole("link", { name: "Menüs", exact: true }).tap();
   await expect(page).toHaveURL(/\/stack$/);
-  await expect(preview).toBeHidden();
 });
 
-test("Schnelle Touch-Ereignisse werden bis zum nächsten Bild zusammengefasst", async ({ page }) => {
-  await page.goto("/shopping");
-  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
-  const title = page.getByRole("heading", { name: "Einkaufsliste" });
-  const immediately = await title.evaluate(el => {
-    const target = el;
-    const content = target.closest<HTMLElement>(".site-swipe-content")!;
-    const y = target.getBoundingClientRect().top + 8;
-    for (const [name, x] of [["touchstart", 310], ["touchmove", 275], ["touchmove", 250], ["touchmove", 215]] as const) {
-      const event = new Event(name, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "touches", { value: [{ identifier: 1, clientX: x, clientY: y }] });
-      target.dispatchEvent(event);
-    }
-    return content.style.transform;
-  });
-  expect(immediately).toBe("");
-  const content = page.locator(".site-swipe-content");
-  await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-95);
-  await title.evaluate(el => el.dispatchEvent(new Event("touchcancel", { bubbles: true })));
-  await expect(content).toHaveCSS("transform", "none");
-  await expect(page.locator("[data-swipe-preview]")).toBeHidden();
-  await expect(page).toHaveURL(/\/shopping$/);
-});
-
-test("Ein kurzer Wisch zeigt die Kante, springt aber zurück", async ({ page }) => {
+test("Ein kleiner Fingerwackler wechselt den Tab nicht", async ({ page }) => {
   await page.goto("/shopping");
   await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
   const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
-  const preview = page.locator("[data-swipe-preview]");
-  await swipe(page, { x: 310, y }, { x: 260, y }, async () => {
-    await expect(preview).toBeVisible();
-  });
-  await expect(preview).toBeHidden();
+  await swipe(page, { x: 220, y }, { x: 185, y });
   await expect(page).toHaveURL(/\/shopping$/);
-  await expect(page.locator(".site-swipe-content")).toHaveCSS("transform", "none");
 });
 
-test("Bewegung reduzieren lässt den Wechsel aktiv, aber ohne visuelle Verschiebung", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("Auf Desktop löst eine horizontale Geste keinen Tabwechsel aus", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/shopping");
   await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
   const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
-  await swipe(page, { x: 310, y }, { x: 75, y }, async () => {
-    await expect(page.locator("[data-swipe-preview]")).toBeHidden();
-    await expect(page.locator(".site-swipe-content")).toHaveCSS("transform", "none");
-  });
-  await expect(page).toHaveURL(/\/lists$/);
-  await expect(page.getByRole("heading", { name: "Listen", exact: true })).toBeVisible();
+  await swipe(page, { x: 400, y }, { x: 300, y });
+  await expect(page).toHaveURL(/\/shopping$/);
 });
 
 test("Ein Wisch darf auf einem Rezeptlink beginnen; Antippen öffnet weiterhin das Rezept", async ({ page }) => {
@@ -592,7 +547,7 @@ test("Ein eindeutig horizontaler Wisch öffnet den Nachbartab auch ohne Zwischen
   await page.goto("/shopping");
   await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
   const prevented = await page.getByRole("heading", { name: "Einkaufsliste" }).evaluate(element => {
-    for (const [type, x] of [["touchstart", 290], ["touchend", 150]] as const) {
+    for (const [type, x] of [["touchstart", 220], ["touchend", 165]] as const) {
       const event = new Event(type, { bubbles: true, cancelable: true });
       const finger = { identifier: 1, clientX: x, clientY: 130 };
       Object.defineProperties(event, {

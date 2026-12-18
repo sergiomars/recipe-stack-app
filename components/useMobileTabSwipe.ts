@@ -1,25 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
+const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
 const edgeInset = 32;
-const minDistance = 72;
+const minDistance = 48;
 const axisRatio = 1.5;
 const excluded = [
   "a.btn", "button", "input", "textarea", "select", "label", "summary",
   "[contenteditable]:not([contenteditable='false'])",
   "[role='button']", "[role='slider']", "[role='textbox']", "[data-no-tab-swipe]",
 ].join(", ");
-
-export type SwipeTab = { href: string; label: string };
-export type SwipeControls = {
-  drag: (target: SwipeTab, dx: number) => void;
-  cancel: () => void;
-  open: (target: SwipeTab, dx: number) => void;
-  remember: () => void;
-  setAccount: (id: string | null) => void;
-};
 
 type Gesture = { id: number; x: number; y: number; dragging: boolean; startedAt: number };
 
@@ -44,9 +36,10 @@ function interactionOpen() {
 
 export default function useMobileTabSwipe(
   pathname: string,
-  links: readonly SwipeTab[],
-  swipe: SwipeControls,
+  links: readonly { href: string }[],
 ) {
+  const router = useRouter();
+
   useEffect(() => {
     const tab = links.findIndex(({ href }) => href === pathname);
     if (tab < 0) return;
@@ -60,7 +53,6 @@ export default function useMobileTabSwipe(
     }
 
     function cancel() {
-      if (gesture?.dragging) swipe.cancel();
       gesture = null;
       surface?.removeEventListener("touchmove", move as EventListener);
       surface = null;
@@ -90,9 +82,6 @@ export default function useMobileTabSwipe(
       }
       // Only claim an intentional horizontal drag; native scrolling and pinching otherwise win.
       if (event.cancelable) event.preventDefault();
-      const target = targetFor(dx);
-      if (target) swipe.drag(target, dx);
-      else swipe.cancel();
     }
 
     function end(event: TouchEvent) {
@@ -107,11 +96,8 @@ export default function useMobileTabSwipe(
         && (active.dragging || event.timeStamp - active.startedAt <= 500);
       // An ordinary link must still tap normally, but not activate after a claimed drag.
       if (event.cancelable && (active.dragging || clearSwipe)) event.preventDefault();
-      if (!next || !clearSwipe) return cancel();
-      gesture = null;
-      surface?.removeEventListener("touchmove", move as EventListener);
-      surface = null;
-      swipe.open(next, dx);
+      cancel();
+      if (clearSwipe) router.push(next.href);
     }
 
     document.addEventListener("touchstart", start, passive);
@@ -123,5 +109,5 @@ export default function useMobileTabSwipe(
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", cancel);
     };
-  }, [links, pathname, swipe]);
+  }, [links, pathname, router]);
 }
