@@ -182,7 +182,7 @@ function CalendarContent() {
     </div>
 
     {view === "calendar" ? <>
-    <section className="calendar-week-scroll" aria-label="Wochenkalender">
+    <section className="calendar-week-scroll" aria-label="Wochenkalender" data-no-tab-swipe>
       <div className="calendar-week-grid">{weekDays.map(day => {
         const key = dateKey(day);
         const dayMeals = meals.filter(meal => meal.plan_date === key);
