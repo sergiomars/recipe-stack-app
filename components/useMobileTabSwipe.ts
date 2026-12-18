@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
@@ -36,13 +36,15 @@ function interactionOpen() {
 
 export default function useMobileTabSwipe(
   pathname: string,
-  links: readonly { href: string }[],
+  links: readonly { href: string; label: string }[],
 ) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [destination, setDestination] = useState<{ href: string; label: string } | null>(null);
 
   useEffect(() => {
     const tab = links.findIndex(({ href }) => href === pathname);
-    if (tab < 0) return;
+    if (tab < 0 || pending) return;
     const mobile = window.matchMedia(mobileNav);
     const passive = { passive: true };
     let gesture: Gesture | null = null;
@@ -97,7 +99,10 @@ export default function useMobileTabSwipe(
       // An ordinary link must still tap normally, but not activate after a claimed drag.
       if (event.cancelable && (active.dragging || clearSwipe)) event.preventDefault();
       cancel();
-      if (clearSwipe) router.push(next.href);
+      if (clearSwipe) {
+        setDestination(next);
+        startTransition(() => router.push(next.href));
+      }
     }
 
     document.addEventListener("touchstart", start, passive);
@@ -109,5 +114,7 @@ export default function useMobileTabSwipe(
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", cancel);
     };
-  }, [links, pathname, router]);
+  }, [links, pathname, pending, router, startTransition]);
+
+  return pending && destination?.href !== pathname ? destination?.label : undefined;
 }
