@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase";
-import useMobileTabSwipe from "@/components/useMobileTabSwipe";
 
 type Account = { email: string | null; firstName: string; lastName: string };
 
@@ -83,7 +82,6 @@ export default function AuthNav({ pathname }: { pathname: string }) {
   }
 
   const links = account ? primaryLinks : guestLinks;
-  const swipeDestination = useMobileTabSwipe(pathname, links);
   const sectionPath = pathname === "/favorite-ingredients" ? "/shopping" : pathname;
   const initials = account && (`${account.firstName[0] ?? ""}${account.lastName[0] ?? ""}`.toLocaleUpperCase("de-CH")
     || (account.email?.slice(0, 2) ?? "?").toLocaleUpperCase("de-CH"));
@@ -99,7 +97,6 @@ export default function AuthNav({ pathname }: { pathname: string }) {
         </Link>;
       })}
     </div>
-    <div className="nav-swipe-status" role="status">{swipeDestination && `${swipeDestination} wird geladen …`}</div>
     {loaded && (account ? <details ref={menuRef} className="account-menu">
       <summary ref={avatarRef} className="account-avatar" aria-label={`Konto${fullName ? ` von ${fullName}` : ""}`} title={fullName || account.email || "Konto"}>{initials}</summary>
       <div className="account-popover">
