@@ -34,7 +34,8 @@ export function snapshotTab(page: HTMLElement): HTMLElement | null {
 }
 
 export function tabPreview(snapshot: HTMLElement | undefined, href: string, label: string) {
-  if (snapshot) return snapshot.cloneNode(true);
+  // The inert preview pane is the only consumer; reuse this detached node.
+  if (snapshot) return snapshot;
   const main = document.createElement("div");
   main.className = "container";
   const title = document.createElement("h1");

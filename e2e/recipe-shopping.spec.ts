@@ -500,7 +500,7 @@ test("Beim Ziehen folgt die Seitenkante dem Finger, dann öffnet sich der nächs
     await expect(preview).toContainText("Listen");
     await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(3);
     await expect(preview).toHaveAttribute("inert", "");
-    expect(await content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-125);
+    await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-125);
     const paneX = await preview.evaluate(el => el.getBoundingClientRect().left);
     expect(paneX).toBeCloseTo(await page.evaluate(() => document.documentElement.clientWidth) - 125);
   });
@@ -514,13 +514,37 @@ test("Beim Ziehen folgt die Seitenkante dem Finger, dann öffnet sich der nächs
     await expect(preview).toHaveAttribute("data-swipe-target", "/shopping");
     await expect(preview).toContainText("Zutaten aus Rezepten oder manuell ergänzte Besorgungen.");
     await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(0);
-    expect(await content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(125);
+    await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(125);
   });
   await expect(page).toHaveURL(/\/shopping$/);
   await expect(page.locator(".site-content")).toHaveCSS("overflow-x", "visible");
   await navigation.getByRole("link", { name: "Menüs", exact: true }).tap();
   await expect(page).toHaveURL(/\/stack$/);
   await expect(preview).toBeHidden();
+});
+
+test("Schnelle Touch-Ereignisse werden bis zum nächsten Bild zusammengefasst", async ({ page }) => {
+  await page.goto("/shopping");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const title = page.getByRole("heading", { name: "Einkaufsliste" });
+  const immediately = await title.evaluate(el => {
+    const target = el;
+    const content = target.closest<HTMLElement>(".site-swipe-content")!;
+    const y = target.getBoundingClientRect().top + 8;
+    for (const [name, x] of [["touchstart", 310], ["touchmove", 275], ["touchmove", 250], ["touchmove", 215]] as const) {
+      const event = new Event(name, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "touches", { value: [{ identifier: 1, clientX: x, clientY: y }] });
+      target.dispatchEvent(event);
+    }
+    return content.style.transform;
+  });
+  expect(immediately).toBe("");
+  const content = page.locator(".site-swipe-content");
+  await expect.poll(() => content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-95);
+  await title.evaluate(el => el.dispatchEvent(new Event("touchcancel", { bubbles: true })));
+  await expect(content).toHaveCSS("transform", "none");
+  await expect(page.locator("[data-swipe-preview]")).toBeHidden();
+  await expect(page).toHaveURL(/\/shopping$/);
 });
 
 test("Ein kurzer Wisch zeigt die Kante, springt aber zurück", async ({ page }) => {

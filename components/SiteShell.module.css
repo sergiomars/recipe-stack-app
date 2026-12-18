@@ -3,6 +3,11 @@
   overflow-x: clip;
 }
 
+.dragging > :global(.site-swipe-content),
+.dragging > .preview {
+  will-change: transform;
+}
+
 .preview {
   position: absolute;
   inset-inline: 0;
@@ -11,7 +16,6 @@
   pointer-events: none;
   background: var(--teal-50);
   border-inline: 1px solid #afd6d0;
-  box-shadow: 0 0 16px #103f3c29;
 }
 
 .preview [data-swipe-skeleton] {
