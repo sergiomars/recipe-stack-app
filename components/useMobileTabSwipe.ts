@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
+export const mobileNav = "(max-width: 760px), (max-width: 950px) and (hover: none) and (pointer: coarse)";
 const edgeInset = 32;
 const minDistance = 72;
 const axisRatio = 1.5;
@@ -12,9 +12,16 @@ const excluded = [
   "[role='button']", "[role='slider']", "[role='textbox']", "[data-no-tab-swipe]",
 ].join(", ");
 
-export type SwipeNavigation = (href: string, direction: "next" | "previous") => void;
+export type SwipeTab = { href: string; label: string };
+export type SwipeControls = {
+  drag: (target: SwipeTab, dx: number) => void;
+  cancel: () => void;
+  open: (target: SwipeTab, dx: number) => void;
+  remember: () => void;
+  setAccount: (id: string | null) => void;
+};
 
-type Gesture = { id: number; x: number; y: number; started: number };
+type Gesture = { id: number; x: number; y: number; dragging: boolean };
 
 function canStart(target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest(excluded)) return false;
@@ -37,8 +44,8 @@ function interactionOpen() {
 
 export default function useMobileTabSwipe(
   pathname: string,
-  links: readonly { href: string }[],
-  onSwipe: SwipeNavigation,
+  links: readonly SwipeTab[],
+  swipe: SwipeControls,
 ) {
   useEffect(() => {
     const tab = links.findIndex(({ href }) => href === pathname);
@@ -46,51 +53,71 @@ export default function useMobileTabSwipe(
     const mobile = window.matchMedia(mobileNav);
     const passive = { passive: true };
     let gesture: Gesture | null = null;
+    let surface: Element | null = null;
+
+    function targetFor(dx: number) {
+      return dx === 0 ? undefined : links[tab + (dx < 0 ? 1 : -1)];
+    }
+
+    function cancel() {
+      if (gesture?.dragging) swipe.cancel();
+      gesture = null;
+      surface?.removeEventListener("touchmove", move as EventListener);
+      surface = null;
+    }
 
     function start(event: TouchEvent) {
-      gesture = null;
+      cancel();
       if (!mobile.matches || event.touches.length !== 1 || interactionOpen() || !canStart(event.target)) return;
       const finger = event.touches[0];
       if (finger.clientX < edgeInset || finger.clientX > document.documentElement.clientWidth - edgeInset) return;
-      gesture = { id: finger.identifier, x: finger.clientX, y: finger.clientY, started: performance.now() };
+      gesture = { id: finger.identifier, x: finger.clientX, y: finger.clientY, dragging: false };
+      surface = (event.target as Element).closest(".site-content");
+      surface?.addEventListener("touchmove", move as EventListener, { passive: false });
     }
 
     function move(event: TouchEvent) {
-      if (!gesture) return;
+      const active = gesture;
+      if (!active) return;
       const finger = event.touches[0];
-      if (event.touches.length !== 1 || finger.identifier !== gesture.id ||
-        (Math.abs(finger.clientY - gesture.y) > 14 && Math.abs(finger.clientX - gesture.x) < Math.abs(finger.clientY - gesture.y) * axisRatio)) {
-        gesture = null;
+      if (event.touches.length !== 1 || finger.identifier !== active.id || !mobile.matches) return cancel();
+      const dx = finger.clientX - active.x;
+      const dy = finger.clientY - active.y;
+      if (!active.dragging) {
+        if (Math.abs(dy) > 14 && Math.abs(dx) < Math.abs(dy) * axisRatio) return cancel();
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * axisRatio || !targetFor(dx)) return;
+        active.dragging = true;
       }
+      // Only claim an intentional horizontal drag; native scrolling and pinching otherwise win.
+      if (event.cancelable) event.preventDefault();
+      const target = targetFor(dx);
+      if (target) swipe.drag(target, dx);
+      else swipe.cancel();
     }
 
     function end(event: TouchEvent) {
       const active = gesture;
-      gesture = null;
-      if (!active || event.touches.length || !mobile.matches || interactionOpen() || performance.now() - active.started > 750) return;
+      if (!active || event.touches.length || !mobile.matches || interactionOpen()) return cancel();
       const finger = Array.from(event.changedTouches).find(({ identifier }) => identifier === active.id);
-      if (!finger) return;
+      if (!finger) return cancel();
       const dx = finger.clientX - active.x;
       const dy = finger.clientY - active.y;
-      if (Math.abs(dx) < minDistance || Math.abs(dx) < Math.abs(dy) * axisRatio) return;
-      const next = links[tab + (dx < 0 ? 1 : -1)];
-      if (next) onSwipe(next.href, dx < 0 ? "next" : "previous");
-    }
-
-    function cancel() {
+      const next = targetFor(dx);
+      if (!next || !active.dragging || Math.abs(dx) < minDistance || Math.abs(dx) < Math.abs(dy) * axisRatio) return cancel();
       gesture = null;
+      surface?.removeEventListener("touchmove", move as EventListener);
+      surface = null;
+      swipe.open(next, dx);
     }
 
-    // Stay passive so the browser still owns scrolling, zoom and edge gestures.
     document.addEventListener("touchstart", start, passive);
-    document.addEventListener("touchmove", move, passive);
     document.addEventListener("touchend", end, passive);
     document.addEventListener("touchcancel", cancel, passive);
     return () => {
       document.removeEventListener("touchstart", start);
-      document.removeEventListener("touchmove", move);
+      cancel();
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", cancel);
     };
-  }, [links, onSwipe, pathname]);
+  }, [links, pathname, swipe]);
 }

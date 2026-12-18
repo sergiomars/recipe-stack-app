@@ -463,6 +463,7 @@ async function swipe(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
+  beforeRelease?: () => Promise<void>,
 ) {
   const session = await page.context().newCDPSession(page);
   try {
@@ -472,6 +473,7 @@ async function swipe(
       const y = from.y + (to.y - from.y) * i / 6;
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
     }
+    await beforeRelease?.();
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally {
     await session.detach();
@@ -484,54 +486,67 @@ async function centerY(target: ReturnType<Page["locator"]>) {
   return box.y + box.height / 2;
 }
 
-async function recordSwipeAnimations(page: Page) {
-  await page.addInitScript(() => {
-    const nativeAnimate = Element.prototype.animate;
-    Element.prototype.animate = function (keyframes, options) {
-      const animation = nativeAnimate.call(this, keyframes, options);
-      if (this.classList.contains("site-swipe-content")) {
-        const offset = (animation.effect as KeyframeEffect).getKeyframes()[0].transform;
-        const root = document.documentElement;
-        root.dataset.swipeAnimations = (root.dataset.swipeAnimations ?? "") + offset + ";";
-      }
-      return animation;
-    };
-  });
-}
-
-test("Haupttabs animieren in Wischrichtung und bleiben antippbar", async ({ page }) => {
-  await recordSwipeAnimations(page);
+test("Beim Ziehen folgt die Seitenkante dem Finger, dann öffnet sich der nächste Tab", async ({ page }) => {
   await page.goto("/shopping");
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(navigation.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const preview = page.locator("[data-swipe-preview]");
+  const content = page.locator(".site-swipe-content");
   const shopping = page.getByRole("heading", { name: "Einkaufsliste" });
   let y = await centerY(shopping);
-  await swipe(page, { x: 310, y }, { x: 75, y });
+  await swipe(page, { x: 310, y }, { x: 185, y }, async () => {
+    await expect(page).toHaveURL(/\/shopping$/);
+    await expect(preview).toHaveAttribute("data-swipe-target", "/lists");
+    await expect(preview).toContainText("Listen");
+    await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(3);
+    await expect(preview).toHaveAttribute("inert", "");
+    expect(await content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(-125);
+    const paneX = await preview.evaluate(el => el.getBoundingClientRect().left);
+    expect(paneX).toBeCloseTo(await page.evaluate(() => document.documentElement.clientWidth) - 125);
+  });
   await expect(page).toHaveURL(/\/lists$/);
-  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", "translateX(48px);");
+  await expect(preview).toBeHidden();
   const lists = page.getByRole("heading", { name: "Listen", exact: true });
   await expect(lists).toBeVisible();
   y = await centerY(lists);
-  await swipe(page, { x: 75, y }, { x: 310, y });
+  await swipe(page, { x: 75, y }, { x: 200, y }, async () => {
+    await expect(page).toHaveURL(/\/lists$/);
+    await expect(preview).toHaveAttribute("data-swipe-target", "/shopping");
+    await expect(preview).toContainText("Zutaten aus Rezepten oder manuell ergänzte Besorgungen.");
+    await expect(preview.locator("[data-swipe-skeleton]")).toHaveCount(0);
+    expect(await content.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(125);
+  });
   await expect(page).toHaveURL(/\/shopping$/);
-  const bothDirections = "translateX(48px);translateX(-48px);";
-  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", bothDirections);
   await expect(page.locator(".site-content")).toHaveCSS("overflow-x", "visible");
   await navigation.getByRole("link", { name: "Menüs", exact: true }).tap();
   await expect(page).toHaveURL(/\/stack$/);
-  await expect(page.locator("html")).toHaveAttribute("data-swipe-animations", bothDirections);
+  await expect(preview).toBeHidden();
 });
 
-test("Bewegung reduzieren lässt den Tabwechsel aktiv, aber ohne Animation", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await recordSwipeAnimations(page);
+test("Ein kurzer Wisch zeigt die Kante, springt aber zurück", async ({ page }) => {
   await page.goto("/shopping");
   await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
   const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
-  await swipe(page, { x: 310, y }, { x: 75, y });
+  const preview = page.locator("[data-swipe-preview]");
+  await swipe(page, { x: 310, y }, { x: 260, y }, async () => {
+    await expect(preview).toBeVisible();
+  });
+  await expect(preview).toBeHidden();
+  await expect(page).toHaveURL(/\/shopping$/);
+  await expect(page.locator(".site-swipe-content")).toHaveCSS("transform", "none");
+});
+
+test("Bewegung reduzieren lässt den Wechsel aktiv, aber ohne visuelle Verschiebung", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/shopping");
+  await expect(page.getByRole("link", { name: "Einkauf", exact: true })).toHaveAttribute("aria-current", "page");
+  const y = await centerY(page.getByRole("heading", { name: "Einkaufsliste" }));
+  await swipe(page, { x: 310, y }, { x: 75, y }, async () => {
+    await expect(page.locator("[data-swipe-preview]")).toBeHidden();
+    await expect(page.locator(".site-swipe-content")).toHaveCSS("transform", "none");
+  });
   await expect(page).toHaveURL(/\/lists$/);
   await expect(page.getByRole("heading", { name: "Listen", exact: true })).toBeVisible();
-  await expect(page.locator("html")).not.toHaveAttribute("data-swipe-animations");
 });
 
 test("Rand, vertikale Bewegungen, Eingaben und Rezeptdetails wechseln keinen Tab", async ({ page }) => {

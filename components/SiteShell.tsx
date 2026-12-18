@@ -1,51 +1,164 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import SiteNav from "@/components/SiteNav";
-import type { SwipeNavigation } from "@/components/useMobileTabSwipe";
+import { mobileNav, type SwipeControls, type SwipeTab } from "@/components/useMobileTabSwipe";
+import { snapshotTab, tabPreview } from "@/components/tabSwipePreview";
+import styles from "./SiteShell.module.css";
+
+const motion = "(prefers-reduced-motion: reduce)";
+const slide = { duration: 170, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)", fill: "forwards" } as const;
+const translate = (x: number) => `translate3d(${x}px, 0, 0)`;
+type Drag = {
+  target: SwipeTab;
+  dx: number;
+  width: number;
+  phase: "drag" | "return" | "commit";
+  animations: Animation[];
+  timeout?: number;
+};
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const pendingSwipe = useRef<Parameters<SwipeNavigation> | null>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const arriving = useRef<Animation | null>(null);
+  const previews = useRef(new Map<string, HTMLElement>());
+  const account = useRef<string | null>(null);
+  const pendingRoute = useRef<string | null>(null);
 
-  const navigateBySwipe = useCallback<SwipeNavigation>((href, direction) => {
-    pendingSwipe.current = [href, direction];
-    router.push(href);
-  }, [router]);
+  const clearDrag = useCallback(() => {
+    const active = drag.current;
+    drag.current = null;
+    active?.animations.forEach(animation => animation.cancel());
+    window.clearTimeout(active?.timeout);
+    viewport.current?.classList.remove(styles.dragging);
+    content.current?.style.removeProperty("transform");
+    if (pane.current) {
+      pane.current.hidden = true;
+      pane.current.replaceChildren();
+      pane.current.style.removeProperty("transform");
+      delete pane.current.dataset.swipeTarget;
+    }
+  }, []);
+
+  const setAccount = useCallback((id: string | null) => {
+    if (account.current === id) return;
+    account.current = id;
+    previews.current.clear();
+    pendingRoute.current = null;
+    clearDrag();
+  }, [clearDrag]);
+
+  const remember = useCallback(() => {
+    if (!content.current || !window.matchMedia(mobileNav).matches || window.matchMedia(motion).matches) return;
+    const snapshot = snapshotTab(content.current);
+    if (!snapshot) return;
+    const cache = previews.current;
+    cache.delete(pathname);
+    cache.set(pathname, snapshot);
+    if (cache.size > 4) cache.delete(cache.keys().next().value!);
+  }, [pathname]);
+
+  const move = useCallback((target: SwipeTab, distance: number) => {
+    const frame = viewport.current, page = content.current, preview = pane.current;
+    if (!frame || !page || !preview || pendingRoute.current || window.matchMedia(motion).matches) return;
+    let active = drag.current;
+    if (!active || active.target.href !== target.href || active.phase !== "drag") {
+      clearDrag();
+      arriving.current?.cancel();
+      const bounds = frame.getBoundingClientRect();
+      active = { target, dx: 0, width: bounds.width, phase: "drag", animations: [] };
+      if (!active.width) return;
+      drag.current = active;
+      preview.style.top = `${Math.max(0, -bounds.top)}px`;
+      preview.style.height = `${window.innerHeight - Math.max(0, bounds.top)}px`;
+      preview.replaceChildren(tabPreview(previews.current.get(target.href), target.href, target.label));
+      preview.dataset.swipeTarget = target.href;
+      frame.classList.add(styles.dragging);
+      preview.hidden = false;
+    }
+    const dx = Math.sign(distance) * Math.min(Math.abs(distance), active.width);
+    active.dx = dx;
+    page.style.transform = translate(dx);
+    preview.style.transform = translate(dx - Math.sign(dx) * active.width);
+  }, [clearDrag]);
+
+  const settle = useCallback((commit: boolean) => {
+    const page = content.current, preview = pane.current, active = drag.current;
+    if (!page || !preview || !active || active.phase !== "drag") return;
+    if (!page.animate || !preview.animate) {
+      clearDrag();
+      return;
+    }
+    active.phase = commit ? "commit" : "return";
+    const offset = Math.sign(active.dx) * active.width;
+    const end = commit ? offset : 0;
+    active.animations = [
+      page.animate([{ transform: translate(active.dx) }, { transform: translate(end) }], slide),
+      preview.animate([{ transform: translate(active.dx - offset) }, { transform: translate(end - offset) }], slide),
+    ];
+    // If navigation is delayed, keep the preview briefly without trapping the user.
+    active.timeout = window.setTimeout(() => {
+      if (drag.current !== active) return;
+      if (commit) pendingRoute.current = null;
+      clearDrag();
+    }, commit ? 2500 : slide.duration);
+  }, [clearDrag]);
+
+  const open = useCallback((target: SwipeTab, dx: number) => {
+    if (pendingRoute.current) return;
+    remember();
+    move(target, dx);
+    pendingRoute.current = target.href;
+    if (drag.current) settle(true);
+    else pendingRoute.current = null;
+    router.push(target.href);
+  }, [move, remember, router, settle]);
+
+  const cancel = useCallback(() => settle(false), [settle]);
+  const swipe = useMemo<SwipeControls>(
+    () => ({ drag: move, cancel, open, remember, setAccount }),
+    [move, cancel, open, remember, setAccount],
+  );
 
   useLayoutEffect(() => {
-    const swipe = pendingSwipe.current;
-    pendingSwipe.current = null;
-    const frame = viewport.current;
-    const page = content.current;
-    if (!swipe || swipe[0] !== pathname || !frame || !page ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches || !page.animate) return;
-
-    // Keep the bottom tabs still and avoid widening the document while the page slides in.
-    const previousOverflow = frame.style.overflowX;
-    frame.style.overflowX = "clip";
-    const offset = swipe[1] === "next" ? 48 : -48;
-    const animation = page.animate([
-      { transform: `translateX(${offset}px)`, opacity: 0.65 },
-      { transform: "translateX(0)", opacity: 1 },
-    ], { duration: 250, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" });
-    const restore = () => { frame.style.overflowX = previousOverflow; };
-    animation.onfinish = restore;
+    const frame = viewport.current, page = content.current;
+    const offset = pendingRoute.current === pathname && frame && pane.current && !pane.current.hidden
+      ? pane.current.getBoundingClientRect().left - frame.getBoundingClientRect().left
+      : 0;
+    pendingRoute.current = null;
+    if (pathname === "/login") previews.current.clear();
+    clearDrag();
+    if (!page || !frame || Math.abs(offset) < 1 || window.matchMedia(motion).matches || !page.animate) return;
+    frame.classList.add(styles.dragging);
+    const animation = page.animate([{ transform: translate(offset) }, { transform: translate(0) }], {
+      ...slide, fill: "none",
+    });
+    arriving.current = animation;
+    animation.onfinish = () => {
+      if (arriving.current === animation) {
+        arriving.current = null;
+        frame.classList.remove(styles.dragging);
+      }
+    };
     return () => {
       animation.onfinish = null;
       animation.cancel();
-      restore();
+      if (arriving.current === animation) arriving.current = null;
+      frame.classList.remove(styles.dragging);
     };
-  }, [pathname]);
+  }, [pathname, clearDrag]);
 
   return <>
-    <SiteNav pathname={pathname} onSwipe={navigateBySwipe} />
+    <SiteNav pathname={pathname} swipe={swipe} />
     <div className="site-content" ref={viewport}>
       <div className="site-swipe-content" ref={content}>{children}</div>
+      <div ref={pane} className={styles.preview} data-swipe-preview aria-hidden="true" inert hidden />
     </div>
   </>;
 }

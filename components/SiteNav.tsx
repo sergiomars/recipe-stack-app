@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import AuthNav from "@/components/AuthNav";
-import type { SwipeNavigation } from "@/components/useMobileTabSwipe";
+import type { SwipeControls } from "@/components/useMobileTabSwipe";
 
-export default function SiteNav({ pathname, onSwipe }: { pathname: string; onSwipe: SwipeNavigation }) {
+export default function SiteNav({ pathname, swipe }: { pathname: string; swipe: SwipeControls }) {
   if (pathname.startsWith("/admin")) return null;
 
   return <nav className="nav site-nav" aria-label="Hauptnavigation">
     <Link className="brand" href="/" aria-label="Daheim – zur Startseite">
       <img src="/daheim-logo.svg" alt="Daheim – Haushalt im Blick" width="192" height="48" />
     </Link>
-    <AuthNav pathname={pathname} onSwipe={onSwipe} />
+    <AuthNav pathname={pathname} swipe={swipe} />
   </nav>;
 }
