@@ -536,3 +536,24 @@ test("Gäste behalten Start und Rezepte in der Hauptnavigation", async ({ page, 
   await expect(start).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("Dashboard-Zeitmessung nur angemeldet und auf Anfrage in der Preview", async ({ page, context }) => {
+  const panel = page.getByRole("region", { name: "Performance-Messung (Preview)" });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /Zur Einkaufsliste/ })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  await page.goto("/?perf=1");
+  await expect(page.getByRole("link", { name: /Zur Einkaufsliste/ })).toBeVisible();
+  if (process.env.DAHEIM_TEST_PREVIEW === "1") {
+    await expect(panel).toBeVisible();
+    await expect(panel.locator("dd").filter({ hasText: /^\d+ ms$/ })).toHaveCount(8);
+  } else {
+    await expect(panel).toHaveCount(0);
+  }
+
+  await context.clearCookies();
+  await page.goto("/?perf=1");
+  await expect(page.getByRole("heading", { name: /Der Alltag läuft/ })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});

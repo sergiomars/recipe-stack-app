@@ -33,6 +33,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-playwright-key",
         SUPABASE_SERVICE_ROLE_KEY: "local-playwright-service-key",
         NEXT_TELEMETRY_DISABLED: "1",
+        VERCEL_ENV: process.env.DAHEIM_TEST_PREVIEW === "1" ? "preview" : "production",
       },
     },
   ],

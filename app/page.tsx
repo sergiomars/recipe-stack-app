@@ -2,10 +2,13 @@ import Link from "next/link";
 import HomeDashboard from "@/components/HomeDashboard";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ perf?: string | string[] }> }) {
   const supabase = await createSupabaseServerClient();
+  const measure = process.env.VERCEL_ENV === "preview" && (await searchParams).perf === "1";
+  const start = measure ? performance.now() : null;
   const { data: { user } } = await supabase.auth.getUser();
-  return user ? <HomeDashboard supabase={supabase} user={user} /> : <GuestHome />;
+  const loginMs = start === null ? null : Math.round(performance.now() - start);
+  return user ? <HomeDashboard supabase={supabase} user={user} loginMs={loginMs} /> : <GuestHome />;
 }
 
 function ModuleIcon({ children }: { children: React.ReactNode }) {

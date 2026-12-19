@@ -44,19 +44,33 @@ type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 type DashboardQueries = ReturnType<typeof startDashboardQueries>;
 type DayLabel = (date: string) => string;
 
-function startDashboardQueries(supabase: Supabase, userId: string, today: string, now: Date) {
+type DashboardTiming = { ms: number; failed: boolean };
+type RecordDashboardTiming = (key: string, timing: DashboardTiming) => void;
+
+function startDashboardQueries(supabase: Supabase, userId: string, today: string, now: Date, record?: RecordDashboardTiming) {
+  function start<T extends { error: unknown }>(key: string, query: PromiseLike<T>) {
+    if (!record) return Promise.resolve(query);
+    const startedAt = performance.now();
+    return Promise.resolve(query).then(result => {
+      record(key, { ms: Math.round(performance.now() - startedAt), failed: Boolean(result.error) });
+      return result;
+    }, error => {
+      record(key, { ms: Math.round(performance.now() - startedAt), failed: true });
+      throw error;
+    });
+  }
   // Start each request once. The cards await only the data they need.
   return {
-    calendar: Promise.resolve(supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
+    calendar: start("calendar", supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
       .eq("user_id", userId).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT)),
-    stack: Promise.resolve(supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
+    stack: start("stack", supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
       .eq("user_id", userId).order("position").order("id").limit(DASHBOARD_MENU_LIMIT)),
-    shopping: Promise.resolve(supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", userId).limit(1000)),
-    catalog: Promise.resolve(supabase.from("shopping_ingredient_categories").select("ingredient_key,category")),
-    overrides: Promise.resolve(supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", userId)),
-    events: Promise.resolve(supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", userId)
+    shopping: start("shopping", supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", userId).limit(1000)),
+    catalog: start("catalog", supabase.from("shopping_ingredient_categories").select("ingredient_key,category")),
+    overrides: start("overrides", supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", userId)),
+    events: start("events", supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", userId)
       .gte("starts_at", now.toISOString()).order("starts_at").order("id").limit(DASHBOARD_AGENDA_LIMIT)),
-    lists: Promise.resolve(supabase.from("custom_lists").select("id,name").eq("user_id", userId)
+    lists: start("lists", supabase.from("custom_lists").select("id,name").eq("user_id", userId)
       .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT)),
   };
 }
@@ -204,10 +218,38 @@ async function CalendarDetails({ queries, dayLabel }: { queries: DashboardQuerie
   </>;
 }
 
-export default function HomeDashboard({ supabase, user }: { supabase: Supabase; user: User }) {
+const timingLabels: Record<keyof DashboardQueries, string> = {
+  calendar: "Kalendermenüs", stack: "Menüs", shopping: "Einkaufsartikel",
+  catalog: "Standardkategorien", overrides: "Eigene Kategorien", events: "Termine", lists: "Listen",
+};
+
+async function DashboardTimings({ loginMs, timings, queries }: {
+  loginMs: number;
+  timings: Map<string, DashboardTiming>;
+  queries: DashboardQueries;
+}) {
+  await Promise.allSettled(Object.values(queries));
+  return <section className={styles.card} aria-labelledby="dashboard-performance-title">
+    <h2 id="dashboard-performance-title">Performance-Messung (Preview)</h2>
+    <p>Serverseitige Zeiten in Millisekunden. Die Dashboard-Abfragen laufen parallel. Bilder, Browser-Rendering und die vorgeschaltete Sitzungsprüfung sind nicht enthalten.</p>
+    <dl>
+      <div><dt>Login-Prüfung (getUser)</dt><dd>{loginMs} ms</dd></div>
+      {Object.entries(timingLabels).map(([key, label]) => {
+        const timing = timings.get(key);
+        return <div key={key}><dt>{label}</dt>
+          <dd>{timing ? `${timing.ms} ms${timing.failed ? " (fehlgeschlagen)" : ""}` : "Nicht gemessen"}</dd>
+        </div>;
+      })}
+    </dl>
+  </section>;
+}
+
+export default function HomeDashboard({ supabase, user, loginMs }: { supabase: Supabase; user: User; loginMs: number | null }) {
   const now = new Date();
   const { today, tomorrow } = dashboardDates(now);
-  const queries = startDashboardQueries(supabase, user.id, today, now);
+  const timings = loginMs === null ? null : new Map<string, DashboardTiming>();
+  const record: RecordDashboardTiming | undefined = timings ? (key, timing) => { timings.set(key, timing); } : undefined;
+  const queries = startDashboardQueries(supabase, user.id, today, now, record);
   const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
   function dayLabel(date: string) {
     const day = new Date(date + "T12:00:00Z");
@@ -254,5 +296,8 @@ export default function HomeDashboard({ supabase, user }: { supabase: Supabase; 
         </Suspense>
       </section>
     </div>
+    {loginMs !== null && timings && <Suspense fallback={null}>
+      <DashboardTimings loginMs={loginMs} timings={timings} queries={queries} />
+    </Suspense>}
   </main>;
 }
