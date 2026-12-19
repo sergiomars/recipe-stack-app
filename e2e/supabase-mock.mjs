@@ -31,6 +31,7 @@ let nextId = 1;
 let adminMode = false;
 let photoTableMissing = false;
 let heldLists = null;
+let heldHomeAuth = null;
 let dashboardMenus = false;
 let extraRecipes = false;
 
@@ -63,6 +64,8 @@ createServer(async (req, res) => {
     if (method === "GET" && pathname === "/health") return json({ ready: true });
     if (method === "POST" && pathname === "/__test/reset") {
       releaseLists();
+      heldHomeAuth?.release();
+      heldHomeAuth = null;
       rows = [];
       ownRecipes.clear();
       photos.clear();
@@ -101,11 +104,32 @@ createServer(async (req, res) => {
       releaseLists();
       return noContent();
     }
-    if (method === "GET" && pathname === "/auth/v1/user") return json(user);
+    if (method === "POST" && pathname === "/__test/hold-home-auth") {
+      heldHomeAuth?.release();
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      heldHomeAuth = { pending, release, authRequests: 0, listsStarted: false };
+      return noContent();
+    }
+    if (method === "GET" && pathname === "/__test/hold-home-auth") {
+      return json({ authRequests: heldHomeAuth?.authRequests, listsStarted: heldHomeAuth?.listsStarted });
+    }
+    if (method === "POST" && pathname === "/__test/release-home-auth") {
+      heldHomeAuth?.release();
+      heldHomeAuth = null;
+      return noContent();
+    }
+    if (method === "GET" && pathname === "/auth/v1/user") {
+      const hold = heldHomeAuth;
+      // First check is middleware; hold the page's authoritative check.
+      if (hold && ++hold.authRequests > 1) await hold.pending;
+      return json(user);
+    }
     if (method === "POST" && pathname === "/rest/v1/rpc/recent_shopping_ingredients") return json([]);
 
     const table = pathname.startsWith("/rest/v1/") ? pathname.slice("/rest/v1/".length) : "";
     if (method === "GET" && table === "custom_lists") {
+      if (heldHomeAuth) heldHomeAuth.listsStarted = true;
       const hold = heldLists;
       if (hold) {
         hold.started = true;

@@ -1,11 +1,17 @@
 import Link from "next/link";
-import HomeDashboard from "@/components/HomeDashboard";
+import HomeDashboard, { startDashboardQueries } from "@/components/HomeDashboard";
+import { dashboardDates } from "@/lib/home-dashboard";
+import { loadWithVerifiedUser } from "@/lib/parallel-user-read";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export default async function Home() {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  return user ? <HomeDashboard supabase={supabase} user={user} /> : <GuestHome />;
+  const now = new Date();
+  const { today } = dashboardDates(now);
+  const { user, prefetched } = await loadWithVerifiedUser(supabase,
+    userId => startDashboardQueries(supabase, userId, today, now));
+  return user ? <HomeDashboard supabase={supabase} user={user} now={now}
+    queries={prefetched ?? startDashboardQueries(supabase, user.id, today, now)} /> : <GuestHome />;
 }
 
 function ModuleIcon({ children }: { children: React.ReactNode }) {
