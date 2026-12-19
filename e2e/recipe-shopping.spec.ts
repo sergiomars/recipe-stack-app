@@ -536,3 +536,43 @@ test("Gäste behalten Start und Rezepte in der Hauptnavigation", async ({ page, 
   await expect(start).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/\/$/);
 });
+
+
+test("Einkaufsabruf startet vor Ende der Login-Prüfung und bleibt bis dahin verborgen", async ({ page }) => {
+  let release!: () => void;
+  const authHeld = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/auth/v1/user", async route => {
+    await authHeld;
+    await route.continue();
+  });
+  const shopping = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/rest/v1/shopping_items" && response.request().method() === "GET"
+      && url.searchParams.get("user_id") === "eq." + user.id;
+  });
+  try {
+    await page.goto("/shopping", { waitUntil: "domcontentloaded" });
+    expect((await shopping).ok()).toBeTruthy();
+    await expect(page.getByRole("heading", { name: "Einkaufsliste" })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("heading", { name: "Einkaufsliste" })).toBeVisible();
+});
+
+test("Das Dashboard startet Listenabfragen während der Login-Prüfung", async ({ page, request }) => {
+  const endpoint = "http://127.0.0.1:3121/__test/";
+  await expect(await request.post(endpoint + "hold-home-auth")).toBeOK();
+  // The response cannot show personal data until the server's auth check resolves.
+  const navigation = page.goto("/").then(() => null, error => error);
+  try {
+    await expect.poll(async () => {
+      const state = await (await request.get(endpoint + "hold-home-auth")).json();
+      return state.authRequests >= 2 && state.listsStarted;
+    }, { timeout: 5000 }).toBeTruthy();
+  } finally {
+    await expect(await request.post(endpoint + "release-home-auth")).toBeOK();
+  }
+  expect(await navigation).toBeNull();
+  await expect(page.getByRole("link", { name: "Packliste" })).toBeVisible();
+});

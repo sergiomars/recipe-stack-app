@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
-import AuthGate from "@/components/AuthGate";
+import { useRouter } from "next/navigation";
+import { loadWithVerifiedUser } from "@/lib/parallel-user-read";
 import { showToast } from "@/lib/toast";
 import { addShoppingItems, addShoppingSuggestion, recentShoppingIngredients as loadRecentShoppingIngredients } from "@/lib/shopping-items";
 import { matchShoppingIngredients, shoppingIngredientKey as ingredientKey, type RecentShoppingIngredient } from "@/lib/shopping-ingredient-suggestions";
@@ -52,11 +53,32 @@ function isNetworkError(error: { message?: string }) {
   return !navigator.onLine || /fetch|network|offline|load failed|connection/i.test(error.message ?? "");
 }
 
-export default function Shopping() {
-  return <AuthGate>{userId => <ShoppingList key={userId} userId={userId} />}</AuthGate>;
+function startShoppingRead(client: ReturnType<typeof createClient>, userId: string) {
+  const result = Promise.resolve(client.from("shopping_items")
+    .select("id,name,amount,unit,checked,source_recipe_id").eq("user_id", userId));
+  // If verification fails, the read will be discarded.
+  void result.catch(() => {});
+  return result;
 }
 
-function ShoppingList({ userId }: { userId: string }) {
+export default function Shopping() {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [verified, setVerified] = useState<{ userId: string; firstRead: ReturnType<typeof startShoppingRead> | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadWithVerifiedUser(supabase, userId => startShoppingRead(supabase, userId), true).then(({ user, prefetched }) => {
+      if (!active) return;
+      if (user) setVerified({ userId: user.id, firstRead: prefetched });
+      else router.replace("/login");
+    }, () => { if (active) router.replace("/login"); });
+    return () => { active = false; };
+  }, [router, supabase]);
+  if (!verified) return <main className="container"><p className="muted">Anmeldung wird geprüft…</p></main>;
+  return <ShoppingList key={verified.userId} {...verified} />;
+}
+
+function ShoppingList({ userId, firstRead }: { userId: string; firstRead: ReturnType<typeof startShoppingRead> | null }) {
   const [itemsStatus, setItemsStatus] = useState<"loading" | "ready" | "error">("loading");
   const [favoritesReady, setFavoritesReady] = useState(false);
   const [categoriesReady, setCategoriesReady] = useState(false);
@@ -82,10 +104,17 @@ function ShoppingList({ userId }: { userId: string }) {
   const adding = useRef(false);
 
   const itemLoadVersion = useRef(0);
+  const initialRead = useRef(firstRead);
 
   const loadItems = useCallback(async () => {
     const version = ++itemLoadVersion.current;
-    const { data, error } = await supabase.from("shopping_items").select("id,name,amount,unit,checked,source_recipe_id");
+    const inFlight = initialRead.current;
+    initialRead.current = null;
+    let result = await (inFlight ?? startShoppingRead(supabase, userId));
+    if (inFlight && result.error && version === itemLoadVersion.current) {
+      result = await startShoppingRead(supabase, userId);
+    }
+    const { data, error } = result;
     if (version !== itemLoadVersion.current) return;
     if (error) {
       setItemsStatus("error");

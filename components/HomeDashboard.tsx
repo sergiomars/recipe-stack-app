@@ -44,19 +44,25 @@ type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 type DashboardQueries = ReturnType<typeof startDashboardQueries>;
 type DayLabel = (date: string) => string;
 
-function startDashboardQueries(supabase: Supabase, userId: string, today: string, now: Date) {
+export function startDashboardQueries(supabase: Supabase, userId: string, today: string, now: Date) {
   // Start each request once. The cards await only the data they need.
+  function start<T>(query: PromiseLike<T>) {
+    const response = Promise.resolve(query);
+    // A failed auth check can discard this in-flight read.
+    void response.catch(() => {});
+    return response;
+  }
   return {
-    calendar: Promise.resolve(supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
+    calendar: start(supabase.from("calendar_meals").select("id,plan_date,meal_type,recipe_id,recipe:recipes!inner(title)")
       .eq("user_id", userId).gte("plan_date", today).order("plan_date").order("meal_type").limit(MENU_CALENDAR_LOOKAHEAD_LIMIT)),
-    stack: Promise.resolve(supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
+    stack: start(supabase.from("recipe_stack").select("recipe:recipes!inner(id,title)", { count: "exact" })
       .eq("user_id", userId).order("position").order("id").limit(DASHBOARD_MENU_LIMIT)),
-    shopping: Promise.resolve(supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", userId).limit(1000)),
-    catalog: Promise.resolve(supabase.from("shopping_ingredient_categories").select("ingredient_key,category")),
-    overrides: Promise.resolve(supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", userId)),
-    events: Promise.resolve(supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", userId)
+    shopping: start(supabase.from("shopping_items").select("name,checked", { count: "exact" }).eq("user_id", userId).limit(1000)),
+    catalog: start(supabase.from("shopping_ingredient_categories").select("ingredient_key,category")),
+    overrides: start(supabase.from("shopping_ingredient_category_overrides").select("ingredient_key,category").eq("user_id", userId)),
+    events: start(supabase.from("calendar_events").select("id,title,starts_at,duration_minutes").eq("user_id", userId)
       .gte("starts_at", now.toISOString()).order("starts_at").order("id").limit(DASHBOARD_AGENDA_LIMIT)),
-    lists: Promise.resolve(supabase.from("custom_lists").select("id,name").eq("user_id", userId)
+    lists: start(supabase.from("custom_lists").select("id,name").eq("user_id", userId)
       .order("created_at", { ascending: false }).order("id").limit(DASHBOARD_LIST_LIMIT)),
   };
 }
@@ -204,10 +210,10 @@ async function CalendarDetails({ queries, dayLabel }: { queries: DashboardQuerie
   </>;
 }
 
-export default function HomeDashboard({ supabase, user }: { supabase: Supabase; user: User }) {
-  const now = new Date();
+export default function HomeDashboard({ supabase, user, now, queries }: {
+  supabase: Supabase; user: User; now: Date; queries: DashboardQueries;
+}) {
   const { today, tomorrow } = dashboardDates(now);
-  const queries = startDashboardQueries(supabase, user.id, today, now);
   const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : "";
   function dayLabel(date: string) {
     const day = new Date(date + "T12:00:00Z");
