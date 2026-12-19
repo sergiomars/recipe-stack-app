@@ -449,6 +449,11 @@ test("Rezeptliste lädt weit entfernte Fotos erst beim Scrollen", async ({ page,
     if (new URL(req.url()).pathname === thumbnailPath) thumbnailRequests++;
   });
   await page.goto("/recipes");
+  await expect(page.locator(".recipe-card")).toHaveCount(16);
+  await expect(page.getByRole("heading", { name: "Zitronenkuchen", exact: true })).toHaveCount(0);
+  expect(thumbnailRequests).toBe(0);
+  await page.getByRole("navigation", { name: "Rezeptseiten" }).getByRole("link", { name: "Weiter" }).tap();
+  await expect(page.locator(".recipe-card")).toHaveCount(6);
   const target = page.locator(".recipe-card").filter({ has: page.getByRole("heading", { name: "Zitronenkuchen", exact: true }) });
   await expect(target).not.toBeInViewport();
   await expect(target.locator(".recipe-card-photo-placeholder")).toHaveCount(1);
@@ -575,4 +580,16 @@ test("Das Dashboard startet Listenabfragen während der Login-Prüfung", async (
   }
   expect(await navigation).toBeNull();
   await expect(page.getByRole("link", { name: "Packliste" })).toBeVisible();
+});
+
+test("Die Rezeptsuche findet auch Rezepte von späteren Seiten", async ({ page, request }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/extra-recipes")).toBeOK();
+  await page.goto("/recipes?page=2");
+  await expect(page.getByRole("navigation", { name: "Rezeptseiten" })).toContainText("Seite 2 von 2");
+  const search = page.getByRole("searchbox", { name: "Nach Rezeptname suchen" });
+  await search.fill("zitronen");
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: "Zitronenkuchen", exact: true })).toBeVisible();
+  await expect(page.locator(".recipe-card")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/recipes\?q=zitronen$/);
 });
