@@ -72,9 +72,9 @@ export default function AdminShoppingIngredientsDashboard({ adminEmail }: { admi
   }
 
   return <main className="container admin-page">
-    <AdminSectionHeader adminEmail={adminEmail} title="Grundset Zutaten" description="Pflege die Standardzutaten und ihre Standardgruppen für die Einkaufsliste." />
+    <AdminSectionHeader adminEmail={adminEmail} title="Grundset Zutaten" />
     <section className="card admin-management-card">
-      <div className="admin-section-title"><div><span className="eyebrow">EINKAUFSLISTE</span><h2>Grundset ergänzen</h2><p className="muted">Persönliche Kategorieänderungen der Nutzer bleiben davon unberührt.</p></div><span className="admin-count">{ingredients.length}</span></div>
+      <div className="admin-section-title"><div><h2>Grundset ergänzen</h2><p className="muted">Persönliche Kategorien bleiben unverändert.</p></div><span className="admin-count">{ingredients.length}</span></div>
       <form className="admin-shopping-ingredient-create" onSubmit={add}>
         <input required maxLength={120} placeholder="Zutatenname ohne Menge" aria-label="Neue Zutat" value={newName} onChange={event => setNewName(event.target.value)} />
         <select aria-label="Standardkategorie" value={newCategory} onChange={event => setNewCategory(event.target.value as Category)}>{categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select>
@@ -88,7 +88,7 @@ export default function AdminShoppingIngredientsDashboard({ adminEmail }: { admi
           <div className="row"><button className="btn secondary" disabled={busy !== null} onClick={() => void save(ingredient)}>Speichern</button><button className="btn danger" disabled={busy !== null} onClick={() => void remove(ingredient)}>Löschen</button></div>
         </li>;
       })}</ul>
-      {!ingredients.length && <div className="admin-empty"><strong>Noch keine Grundzutaten</strong><span>Ergänze oben die ersten Zutaten.</span></div>}
+      {!ingredients.length && <div className="admin-empty"><strong>Noch keine Grundzutaten</strong></div>}
     </section>
   </main>;
 }

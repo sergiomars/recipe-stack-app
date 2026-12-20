@@ -42,14 +42,14 @@ export default function AdminRecipePublicationsDashboard({ adminEmail }: { admin
 
   const publishedCount = recipes.filter(recipe => recipe.is_published).length;
   return <main className="container admin-page">
-    <AdminSectionHeader adminEmail={adminEmail} title="Rezeptfreigaben" description="Bestimme, welche von Nutzern erstellten Rezepte für alle in der Rezeptbibliothek erscheinen." />
+    <AdminSectionHeader adminEmail={adminEmail} title="Rezeptfreigaben" />
     <section className="card admin-management-card">
-      <div className="admin-section-title"><div><span className="eyebrow">ÖFFENTLICHES GRUNDSET</span><h2>Nutzerrezepte</h2><p className="muted">{publishedCount} von {recipes.length} Rezepten sind für alle freigegeben.</p></div><span className="admin-count">{recipes.length}</span></div>
+      <div className="admin-section-title"><div><h2>Nutzerrezepte</h2><p className="muted">{publishedCount} von {recipes.length} öffentlich</p></div><span className="admin-count">{recipes.length}</span></div>
       {recipes.length ? <ul className="list admin-recipe-publication-list">{recipes.map(recipe => <li key={recipe.id}>
-        <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || "Name nicht hinterlegt"}</small><span className={`recipe-publication-status${recipe.is_published ? " is-published" : ""}`}>{recipe.is_published ? "Im öffentlichen Grundset" : "Nur für Ersteller sichtbar"}</span></div>
+        <div className="admin-recipe-summary"><strong>{recipe.title}</strong><small className="muted">Erstellt von: {recipe.created_by_name || "Name nicht hinterlegt"}</small><span className={`recipe-publication-status${recipe.is_published ? " is-published" : ""}`}>{recipe.is_published ? "Öffentlich" : "Privat"}</span></div>
         <div className="row"><button className={recipe.is_published ? "btn secondary" : "btn"} disabled={busyId !== null} onClick={() => void toggle(recipe)}>{busyId === recipe.id ? "Speichere…" : recipe.is_published ? "Freigabe zurückziehen" : "Für alle freigeben"}</button></div>
-      </li>)}</ul> : <div className="admin-empty"><strong>Noch keine Nutzerrezepte</strong><span>Hier erscheinen Rezepte, sobald Nutzer welche erstellen.</span></div>}
+      </li>)}</ul> : <div className="admin-empty"><strong>Noch keine Nutzerrezepte</strong></div>}
     </section>
-    <div className="admin-related-link"><span>Alle Rezepte bearbeiten?</span><Link href="/admin/recipes">Zur Rezeptverwaltung →</Link></div>
+    <div className="admin-related-link"><Link href="/admin/recipes">Zur Rezeptverwaltung →</Link></div>
   </main>;
 }

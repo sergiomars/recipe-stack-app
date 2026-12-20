@@ -46,9 +46,9 @@ export default function AdminCategoriesDashboard({ adminEmail, kind }: { adminEm
   }
 
   return <main className="container admin-page">
-    <AdminSectionHeader adminEmail={adminEmail} title={`${label} verwalten`} description={`${label} erstellen und pflegen, um Rezepte einzuordnen.`} />
+    <AdminSectionHeader adminEmail={adminEmail} title={`${label} verwalten`} />
     <section className="card admin-management-card">
-      <div className="admin-section-title"><div><span className="eyebrow">REZEPTSTRUKTUR</span><h2>{label}</h2><p className="muted">Jedes Rezept kann eine {singular.toLowerCase()} erhalten.</p></div><span className="admin-count">{categories.length}</span></div>
+      <div className="admin-section-title"><div><h2>{label}</h2><p className="muted">Eine {singular.toLowerCase()} pro Rezept.</p></div><span className="admin-count">{categories.length}</span></div>
       <form className="admin-invite-form" onSubmit={addCategory}>
         <input required maxLength={50} placeholder={`Name der neuen ${singular.toLowerCase()}`} value={newCategory} onChange={event => setNewCategory(event.target.value)} />
         <button className="btn" disabled={busy}>{busy ? "Bitte warten…" : `${singular} erstellen`}</button>
@@ -56,8 +56,8 @@ export default function AdminCategoriesDashboard({ adminEmail, kind }: { adminEm
       {categories.length ? <ul className="list admin-category-list">{categories.map(category => <li key={category.id}>
         <div className="admin-category-name"><span className="admin-category-mark">◈</span><strong>{category.name}</strong></div>
         <button className="btn danger" disabled={busy} onClick={() => deleteCategory(category)}>Löschen</button>
-      </li>)}</ul> : <div className="admin-empty"><strong>Noch keine {label}</strong><span>Erstelle oben eine {singular.toLowerCase()}, um Rezepte einzuordnen.</span></div>}
+      </li>)}</ul> : <div className="admin-empty"><strong>Noch keine {label}</strong></div>}
     </section>
-    <div className="admin-related-link"><span>Weitere Rezeptdaten verwalten?</span><Link href={kind === "type" ? "/admin/recipe-origins" : "/admin/recipe-types"}>Zu {kind === "type" ? "Rezept-Herkünften" : "Rezeptarten"} →</Link><Link href="/admin/recipes">Zur Rezeptverwaltung →</Link></div>
+    <div className="admin-related-link"><Link href={kind === "type" ? "/admin/recipe-origins" : "/admin/recipe-types"}>Zu {kind === "type" ? "Rezept-Herkünften" : "Rezeptarten"} →</Link><Link href="/admin/recipes">Zur Rezeptverwaltung →</Link></div>
   </main>;
 }
