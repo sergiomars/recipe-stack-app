@@ -630,3 +630,30 @@ test("Die direkte Admin-Bearbeitungsseite erfordert Adminrechte", async ({ page,
   await page.goto(url);
   await expect(page).toHaveURL(/\/admin\/login$/);
 });
+
+test("Adminseiten haben einen kompakten gemeinsamen Header ohne abgeschnittene Aktionen", async ({ page, request }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  const pages = [
+    ["/admin", "Adminbereich"],
+    ["/admin/recipes", "Rezepte verwalten"],
+    ["/admin/users", "Benutzer verwalten"],
+    ["/admin/recipe-types", "Rezeptarten verwalten"],
+    ["/admin/recipe-origins", "Rezept-Herkünfte verwalten"],
+    ["/admin/recipe-publications", "Rezeptfreigaben"],
+    ["/admin/ingredients", "Grundset Zutaten"],
+    ["/admin/recipes/" + cases[0].recipeId + "/edit", "Rezept bearbeiten"],
+  ];
+  for (const [path, title] of pages) {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto(path);
+    const header = page.locator("[data-admin-header]");
+    await expect(header.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Zur App" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Abmelden" })).toBeVisible();
+    await expect(header.locator("p")).toHaveCount(0);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 760 });
+      expect(await header.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+});

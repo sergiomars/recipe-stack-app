@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import AdminSectionHeader from "@/components/AdminSectionHeader";
 import RecipePhotoField from "@/components/RecipePhotoField";
 import { createClient } from "@/lib/supabase";
 import { recipePhotoUrl, storeRecipePhoto } from "@/lib/recipe-photo";
@@ -11,7 +12,7 @@ import { showToast } from "@/lib/toast";
 import { compareAlphabetically } from "@/lib/alphabetical";
 import { getAdminRecipeError, type AdminRecipe, type AdminRecipeCategory } from "@/lib/admin-recipe-editor";
 
-export default function AdminRecipeEditor({ recipe, categories }: { recipe: AdminRecipe; categories: AdminRecipeCategory[] }) {
+export default function AdminRecipeEditor({ recipe, categories, adminEmail }: { recipe: AdminRecipe; categories: AdminRecipeCategory[]; adminEmail: string }) {
   const router = useRouter();
   const [ingredientText, setIngredientText] = useState(() => [...recipe.ingredients]
     .sort((a, b) => compareAlphabetically(a.name, b.name))
@@ -65,11 +66,9 @@ export default function AdminRecipeEditor({ recipe, categories }: { recipe: Admi
   }
 
   return <main className="container admin-page">
-    <Link className="custom-list-back" href="/admin/recipes">← Zurück zur Rezeptverwaltung</Link>
+    <AdminSectionHeader title="Rezept bearbeiten" adminEmail={adminEmail} back={{ href: "/admin/recipes", label: "Rezepte" }} />
     <section className="card own-recipe-editor-card">
-      <span className="badge">Adminbereich</span>
-      <h1>Rezept bearbeiten</h1>
-      <p className="muted">Die Sichtbarkeit steuerst du weiterhin über die Rezeptfreigaben.</p>
+      <p className="muted">Sichtbarkeit unter Rezeptfreigaben ändern.</p>
       <form className="form own-recipe-editor-form" onSubmit={saveRecipe}>
         <label htmlFor="title">Titel</label><input id="title" name="title" required defaultValue={recipe.title}/>
         <label>Rezeptarten (Mehrfachauswahl)</label><div className="category-options">{categories.filter(category=>category.kind==="type").map(category=><label className="category-option" key={category.id}><input type="checkbox" checked={selectedTypeIds.includes(category.id)} onChange={event=>setSelectedTypeIds(current=>event.target.checked?[...current,category.id]:current.filter(id=>id!==category.id))}/>{category.name}</label>)}</div>
@@ -79,7 +78,7 @@ export default function AdminRecipeEditor({ recipe, categories }: { recipe: Admi
           existing={photoRevision ? recipePhotoUrl(recipe.id, photoRevision) : undefined}
           photo={photo} onChange={setPhoto} onProcessing={setProcessingPhoto} disabled={busy || processingPhoto} />}
         <label htmlFor="ingredients">Zutaten für 4 Personen <span className="muted">(eine Zutat pro Zeile)</span></label><p className="muted recipe-serving-note">Die gespeicherten Rezeptmengen bleiben immer auf 4 Personen bezogen.</p><textarea id="ingredients" rows={7} value={ingredientText} onChange={event => setIngredientText(event.target.value)}/>
-        <label htmlFor="steps">Zubereitung</label><p className="muted">Überschriften mit <code>## Abschnitt</code>, Absätze durch Leerzeilen trennen, nummerierte Schritte mit <code>1. Schritt</code> oder Aufzählungen mit <code>- Punkt</code> schreiben.</p><textarea id="steps" rows={10} value={stepText} onChange={event => setStepText(event.target.value)}/>
+        <label htmlFor="steps">Zubereitung</label><p className="muted">Format: <code>## Titel</code>, <code>1. Schritt</code>, <code>- Punkt</code>. Leerzeilen trennen Absätze.</p><textarea id="steps" rows={10} value={stepText} onChange={event => setStepText(event.target.value)}/>
         <div className="row"><button className="btn" disabled={busy || processingPhoto}>{busy ? "Speichere…" : "Änderungen speichern"}</button><Link className="btn secondary" href="/admin/recipes">Abbrechen</Link></div>
       </form>
     </section>

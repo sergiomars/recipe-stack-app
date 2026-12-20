@@ -68,7 +68,7 @@ export default function AdminRecipePhotoImport({ recipes, disabled }: { recipes:
   return <details className="card admin-management-card">
     <summary><strong>Rezeptfotos gesammelt importieren</strong></summary>
     <div className="form">
-      <p className="muted">Nur fehlende Bilder öffentlicher Rezepte werden ergänzt. Vorhandene Bilder und private Rezepte bleiben unverändert.</p>
+      <p className="muted">Ergänzt nur fehlende Fotos öffentlicher Rezepte.</p>
       <label htmlFor="recipe-photo-import">Daheim-Importdatei (.json)</label>
       <input id="recipe-photo-import" type="file" accept=".json,application/json" disabled={busy || disabled}
         onChange={event => { void choose(event.target.files?.[0]); }} />

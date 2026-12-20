@@ -53,9 +53,9 @@ export default function AdminUsersDashboard({ adminEmail }: { adminEmail: string
   }
 
   return <main className="container admin-page">
-    <AdminSectionHeader adminEmail={adminEmail} title="Benutzer verwalten" description="Konten einladen, Zugänge verwalten und den Status im Blick behalten." />
+    <AdminSectionHeader adminEmail={adminEmail} title="Benutzer verwalten" />
     <section className="card admin-management-card">
-      <div className="admin-section-title"><div><span className="eyebrow">KONTEN</span><h2>Benutzer</h2><p className="muted">Neue Benutzer erhalten per E-Mail einen Link zur Einrichtung ihres Kontos.</p></div><span className="admin-count">{users.length}</span></div>
+      <div className="admin-section-title"><div><h2>Benutzer</h2><p className="muted">Die Einladung enthält einen Link zur Konto-Einrichtung.</p></div><span className="admin-count">{users.length}</span></div>
       <form className="admin-invite-form" onSubmit={inviteUser}>
         <input type="email" required placeholder="E-Mail für Einladung" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} />
         <button className="btn" disabled={busy}>{busy ? "Bitte warten…" : "Einladung senden"}</button>
@@ -66,7 +66,7 @@ export default function AdminUsersDashboard({ adminEmail }: { adminEmail: string
           <div className="admin-user-summary"><div className="admin-user-avatar" aria-hidden="true">{(user.email ?? "?").slice(0, 1).toUpperCase()}</div><div><strong>{user.email ?? "Ohne E-Mail"}</strong><div className="admin-user-meta"><span>{user.lastSignInAt ? `Zuletzt aktiv ${new Date(user.lastSignInAt).toLocaleDateString("de-CH")}` : "Noch nie angemeldet"}</span>{user.isAdmin && <span className="badge">Admin</span>}{isBanned && <span className="admin-status-suspended">Gesperrt</span>}</div></div></div>
           {!user.isAdmin && <div className="row"><button className="btn secondary" disabled={busy} onClick={() => userAction(user, isBanned ? "unban" : "ban")}>{isBanned ? "Entsperren" : "Sperren"}</button><button className="btn danger" disabled={busy} onClick={() => userAction(user, "delete")}>Löschen</button></div>}
         </li>;
-      })}</ul> : <div className="admin-empty"><strong>Noch keine Benutzer</strong><span>Lade mit dem Formular den ersten Benutzer ein.</span></div>}
+      })}</ul> : <div className="admin-empty"><strong>Noch keine Benutzer</strong></div>}
     </section>
   </main>;
 }

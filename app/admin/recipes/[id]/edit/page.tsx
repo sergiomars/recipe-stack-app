@@ -21,5 +21,5 @@ export default async function AdminEditRecipePage({ params }: { params: Promise<
   if (recipe.error || categories.error) throw new Error("Rezept konnte nicht geladen werden.");
   if (!recipe.data) notFound();
   const sortedCategories = (categories.data as AdminRecipeCategory[]).sort((a, b) => compareAlphabetically(a.name, b.name));
-  return <AdminRecipeEditor key={id} recipe={recipe.data} categories={sortedCategories} />;
+  return <AdminRecipeEditor key={id} recipe={recipe.data} categories={sortedCategories} adminEmail={user.email ?? "Admin"} />;
 }

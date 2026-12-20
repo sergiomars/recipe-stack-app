@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createClient } from "@/lib/supabase";
+import AdminSectionHeader from "@/components/AdminSectionHeader";
 
 const sections = [
   { href: "/admin/users", icon: "♙", label: "Benutzer", description: "Konten einladen, sperren und verwalten.", action: "Benutzer öffnen" },
@@ -13,22 +13,8 @@ const sections = [
 ];
 
 export default function AdminDashboard({ adminEmail }: { adminEmail: string }) {
-  async function logout() {
-    await createClient().auth.signOut();
-    window.location.href = "/admin/login";
-  }
-
   return <main className="container admin-page admin-home">
-    <header className="admin-home-header">
-      <Link href="/" className="admin-home-brand"><img src="/icon.svg" alt="" width="38" height="38" /><span>Admin</span></Link>
-      <div className="admin-header-actions"><span className="admin-email">{adminEmail}</span><Link className="btn secondary admin-exit-link" href="/"><span aria-hidden="true">↗</span> Zur App</Link><button className="btn secondary" onClick={logout}>Abmelden</button></div>
-    </header>
-
-    <section className="admin-welcome">
-      <span className="admin-welcome-label"><span /> ADMINISTRATION</span>
-      <h1>Alles im Blick.</h1>
-      <p>Verwalte hier Benutzer und Inhalte an einem Ort.</p>
-    </section>
+    <AdminSectionHeader title="Adminbereich" adminEmail={adminEmail} back={null} />
 
     <section className="admin-dashboard-grid" aria-label="Verwaltungsbereiche">
       {sections.map((section, index) => <Link key={section.href} href={section.href} className={`admin-dashboard-card admin-dashboard-card-${index + 1}`}>
