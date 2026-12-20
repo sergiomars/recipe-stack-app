@@ -296,10 +296,10 @@ test("Desktop-Raster gibt Menü- und Rezeptkarten Platz für Text und Aktionen",
 test("Menü- und Rezeptkarten nutzen die volle Kartenhöhe für Fotos und Platzhalter", async ({ page, context, request }) => {
   await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
   await page.goto("/admin/recipes");
-  await page.locator("li").filter({ hasText: "Omeletten" }).getByRole("button", { name: "Bearbeiten" }).tap();
+  await page.locator("li").filter({ hasText: "Omeletten" }).getByRole("link", { name: "Bearbeiten" }).tap();
   await chooseRecipePhoto(page, "orange", 640);
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
-  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/recipes$/);
   await expect(await request.post("http://127.0.0.1:3121/__test/dashboard-menus")).toBeOK();
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 840 });
