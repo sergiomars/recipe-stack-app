@@ -235,10 +235,10 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
   await page.goto("/admin/recipes");
   const recipe = page.locator("li").filter({ hasText: "Omeletten" });
-  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await recipe.getByRole("link", { name: "Bearbeiten" }).tap();
   await chooseRecipePhoto(page, "orange");
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
-  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/recipes$/);
 
   const recipeUrl = "/recipes/00000000-0000-4000-8000-000000000101";
   const guest = await playwright.request.newContext({ baseURL });
@@ -252,11 +252,11 @@ test("Admins pflegen Fotos öffentlicher Sammlungsrezepte; Gäste können sie se
   }
 
   await expect(await request.post(toggle, { data: { enabled: true } })).toBeOK();
-  await recipe.getByRole("button", { name: "Bearbeiten" }).tap();
+  await recipe.getByRole("link", { name: "Bearbeiten" }).tap();
   await expect(page.getByRole("img", { name: "Vorschau des Rezeptfotos" })).toBeVisible();
   await page.getByRole("button", { name: "Foto entfernen" }).tap();
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
-  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/recipes$/);
   await page.goto(recipeUrl);
   await expect(page.getByRole("heading", { name: "Omeletten", exact: true })).toBeVisible();
   expect((await page.request.get("/api" + recipeUrl + "/photo")).status()).toBe(404);
@@ -438,10 +438,10 @@ test("Rezeptliste lädt weit entfernte Fotos erst beim Scrollen", async ({ page,
   await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
   await expect(await request.post("http://127.0.0.1:3121/__test/extra-recipes")).toBeOK();
   await page.goto("/admin/recipes");
-  await page.locator(".admin-recipe-list li").filter({ hasText: "Zitronenkuchen" }).getByRole("button", { name: "Bearbeiten" }).tap();
+  await page.locator(".admin-recipe-list li").filter({ hasText: "Zitronenkuchen" }).getByRole("link", { name: "Bearbeiten" }).tap();
   await chooseRecipePhoto(page, "orange", 640);
   await page.getByRole("button", { name: "Änderungen speichern" }).tap();
-  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/recipes$/);
 
   const thumbnailPath = "/api/recipes/" + cases[1].recipeId + "/photo";
   let thumbnailRequests = 0;
@@ -592,4 +592,41 @@ test("Die Rezeptsuche findet auch Rezepte von späteren Seiten", async ({ page, 
   await expect(page.getByRole("heading", { name: "Zitronenkuchen", exact: true })).toBeVisible();
   await expect(page.locator(".recipe-card")).toHaveCount(1);
   await expect(page).toHaveURL(/\/recipes\?q=zitronen$/);
+});
+
+test("Admin-Rezepte werden auf eigener Seite bearbeitet und Abbrechen speichert nichts", async ({ page, request }) => {
+  await expect(await request.post("http://127.0.0.1:3121/__test/admin", { data: { enabled: true } })).toBeOK();
+  await page.goto("/admin/recipes");
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveCount(0);
+  const row = page.locator(".admin-recipe-list li").filter({ hasText: "Omeletten" });
+  await row.getByRole("link", { name: "Bearbeiten", exact: true }).tap();
+  await expect(page).toHaveURL("/admin/recipes/" + cases[0].recipeId + "/edit");
+  await expect(page.getByRole("heading", { name: "Rezept bearbeiten", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Titel", exact: true })).toHaveValue("Omeletten");
+  await expect(page.getByRole("textbox", { name: /Zutaten für 4 Personen/ })).toHaveValue("3 Eier");
+  await page.getByRole("textbox", { name: "Titel", exact: true }).fill("Nicht speichern");
+  await page.getByRole("link", { name: "Abbrechen" }).tap();
+  await expect(page).toHaveURL("/admin/recipes");
+  await expect(row).toBeVisible();
+  await expect(page.getByText("Nicht speichern", { exact: true })).toHaveCount(0);
+
+  await row.getByRole("link", { name: "Bearbeiten", exact: true }).tap();
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Neue Beschreibung");
+  const save = page.waitForResponse(response => response.url().endsWith("/api/admin/recipes/" + cases[0].recipeId)
+    && response.request().method() === "PATCH");
+  await page.getByRole("button", { name: "Änderungen speichern" }).tap();
+  const response = await save;
+  expect(response.ok()).toBeTruthy();
+  expect(response.request().postDataJSON()).toMatchObject({ title: "Omeletten", description: "Neue Beschreibung" });
+  await expect(page).toHaveURL("/admin/recipes");
+});
+
+test("Die direkte Admin-Bearbeitungsseite erfordert Adminrechte", async ({ page, context }) => {
+  const url = "/admin/recipes/" + cases[0].recipeId + "/edit";
+  await page.goto(url);
+  await expect(page).toHaveURL(/\/admin\/login\?error=not-admin$/);
+  await expect(page.getByRole("heading", { name: "Rezept bearbeiten" })).toHaveCount(0);
+  await context.clearCookies();
+  await page.goto(url);
+  await expect(page).toHaveURL(/\/admin\/login$/);
 });

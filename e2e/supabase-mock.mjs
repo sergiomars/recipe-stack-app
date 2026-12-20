@@ -201,6 +201,13 @@ createServer(async (req, res) => {
         const candidate = own ?? (recipes[id] && { ...recipes[id], is_published: true });
         return json(candidate?.is_published && searchParams.get("title") === "eq." + candidate.title ? [{ id }] : []);
       }
+      if (service && searchParams.get("select")?.includes("ingredients:recipe_ingredients")) {
+        const recipe = recipes[id];
+        const result = own ? { ingredients: [], steps: [], categories: [], ...own }
+          : recipe ? { id, title: recipe.title, description: "Playwright-Testrezept", created_by: null,
+            is_published: true, ingredients: [{ id: 1, ...recipe.ingredient }], steps: [], categories: [] } : null;
+        return json(result ? [result] : []);
+      }
       if (own) return req.headers.authorization === "Bearer local-playwright-service-key" || viewer === own.created_by || own.is_published
         ? json(req.headers.accept === "application/vnd.pgrst.object+json" ? own : [own]) : json([], 200);
       const recipe = recipes[id];
